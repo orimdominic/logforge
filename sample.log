@@ -1,0 +1,11 @@
+2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status="200 latency_ms=14.2 user=usr_8841 region=eu-west
+2026-11-27T08:15:02.419Z WARN  ip=203.0.113.45 method=POST path=/api/v1/payments status=429 latency_ms=82.5 user=usr_1029 retry_after=5
+2026-11-27T08:15:03.002Z ERROR ip=192.0.2.88 method=POST path=/api/v1/checkout status=502 latency_ms=1450.0 err=upstream_timeout attempt=3
+2026-11-27T08:15:03.890Z INFO  ip=198.51.100.12 method=GET path=/api/v1/products/42 status=200 latency_ms=6.8 note="café résumé"
+
+2026-11-27T08:15:05.112Z DEBUG ip=10.24.0.19 method=GET path=/healthz status=200 latency_ms=0.9
+CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS ::
+2026-11-27T08:15:06.501Z ERROR ip=203.0.113.45 method=DELETE path=/api/v1/sessions/991 status=500 latency_ms=310.4 user=usr_1029
+2026-11-27T08:15:07.220Z WARN  ip=198.51.100.77 method=GET path=/api/v1/search status=404 latency_ms=19.1 query="東京"
+2026-11-27T08:15:08.994Z INFO  ip=192.0.2.88 method=POST path=/api/v1/checkout status=201 latency_ms=44.6 region=us"east	address="  cole street"
+2026-11-27T08:15:10.015Z ERROR ip=198.51.100.12 method=GET path=/api/v1/orders status=503 latency_ms=2105.3 user=usr_8841 err=db_pool_exhausted
