@@ -2,6 +2,9 @@ package logforge
 
 import (
 	"errors"
+	"strconv"
+	"strings"
+	"time"
 )
 
 var ErrBlankLine = errors.New("blank line")
@@ -29,6 +32,22 @@ func (l Level) String() string {
 		return "ERROR"
 	default:
 		return "UNKNOWN"
+	}
+}
+
+func ParseLevel(s string) (Level, error) {
+	s = strings.ToUpper(s)
+	switch s {
+	case "DEBUG":
+		return LevelDebug, nil
+	case "INFO":
+		return LevelInfo, nil
+	case "WARN":
+		return LevelWarn, nil
+	case "ERROR":
+		return LevelError, nil
+	default:
+		return LevelUnknown, errors.New("invalid log level")
 	}
 }
 
@@ -101,10 +120,6 @@ func tokenise(line []byte) ([]string, error) {
 		return nil, ErrInvalidLine
 	}
 
-	if len(toks) == 0 {
-		return nil, ErrBlankLine
-	}
-
 	if len(bb) > 0 {
 		toks = append(toks, string(bb))
 	}
@@ -114,4 +129,70 @@ func tokenise(line []byte) ([]string, error) {
 	}
 
 	return toks, nil
+}
+
+type Record struct {
+	Time             time.Time
+	Level            Level
+	Status           int
+	LatencyMS        float64
+	IP, Method, Path string
+	Fields           map[string]string
+}
+
+func ParseLine(line []byte) (Record, error) {
+	rec := Record{}
+	toks, err := tokenise(line)
+	if err != nil {
+		return rec, err
+	}
+
+	if len(toks) < 2 {
+		return rec, ErrInvalidLine
+	}
+
+	rec.Time, err = time.Parse(time.RFC3339Nano, toks[0])
+	if err != nil {
+		return rec, ErrInvalidLine
+	}
+
+	rec.Level, err = ParseLevel(toks[1])
+	if err != nil {
+		return rec, ErrInvalidLine
+	}
+
+	rec.Fields = make(map[string]string, 8)
+	for _, tk := range toks[2:] {
+		k, v, found := strings.Cut(tk, "=")
+		if !found {
+			return rec, ErrInvalidLine
+		}
+		if len(k) == 0 {
+			return rec, ErrInvalidLine
+		}
+
+		rec.Fields[k] = v
+		switch k {
+		case "ip":
+			rec.IP = v
+		case "method":
+			rec.Method = v
+		case "status":
+			rec.Status, err = strconv.Atoi(v)
+			if err != nil {
+				return rec, ErrInvalidLine
+			}
+		case "path":
+			rec.Path = v
+		case "latency_ms":
+			rec.LatencyMS, err = strconv.ParseFloat(v, 64)
+			if err != nil {
+				return rec, ErrInvalidLine
+			}
+		default:
+			rec.Fields[k] = v
+		}
+	}
+
+	return rec, nil
 }
