@@ -97,16 +97,20 @@ func tokenise(line []byte) ([]string, error) {
 		}
 	}
 
-	if len(toks) == 0 {
-		return nil, ErrBlankLine
-	}
-
 	if inQuote {
 		return nil, ErrInvalidLine
 	}
 
+	if len(toks) == 0 {
+		return nil, ErrBlankLine
+	}
+
 	if len(bb) > 0 {
 		toks = append(toks, string(bb))
+	}
+
+	if len(toks) == 0 {
+		return nil, ErrBlankLine
 	}
 
 	return toks, nil
