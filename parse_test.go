@@ -11,85 +11,85 @@ import (
 )
 
 func TestTokenise(t *testing.T) {
-	cases := []struct {
+	tests := []struct {
 		name      string
 		line      string
-		result    []string
+		want      []string
 		shouldErr bool
 		errVal    error
 	}{
 		{
-			name:   "plain tokens",
-			line:   "2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west",
-			result: []string{"2026-11-27T08:15:01.104Z", "INFO", "ip=198.51.100.12", "method=GET", "path=/api/v1/orders", "status=200", "latency_ms=14.2", "user=usr_8841", "region=eu-west"},
+			name: "plain tokens",
+			line: "2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west",
+			want: []string{"2026-11-27T08:15:01.104Z", "INFO", "ip=198.51.100.12", "method=GET", "path=/api/v1/orders", "status=200", "latency_ms=14.2", "user=usr_8841", "region=eu-west"},
 		},
 		{
-			name:   "mixed tokens",
-			line:   `user=user_01 method="GET" region=us"east	note="user 05" house="  cole street"`,
-			result: []string{"user=user_01", `method=GET`, `region=us"east`, "note=user 05", `house=  cole street`},
+			name: "mixed tokens",
+			line: `user=user_01 method="GET" region=us"east	note="user 05" house="  cole street"`,
+			want: []string{"user=user_01", `method=GET`, `region=us"east`, "note=user 05", `house=  cole street`},
 		},
 		{
 			name:      "blank line",
 			line:      "",
-			result:    nil,
+			want:      nil,
 			shouldErr: true,
 			errVal:    ErrBlankLine,
 		},
 		{
-			name:   "two-byte token",
-			line:   "a= b=1",
-			result: []string{"a=", `b=1`},
+			name: "two-byte token",
+			line: "a= b=1",
+			want: []string{"a=", `b=1`},
 		}, {
-			name:   "leading quote",
-			line:   `"x y`,
-			result: []string{`"x`, "y"},
+			name: "leading quote",
+			line: `"x y`,
+			want: []string{`"x`, "y"},
 		},
 		{
 			name:      "space only",
 			line:      " ",
-			result:    nil,
+			want:      nil,
 			shouldErr: true,
 			errVal:    ErrBlankLine,
 		}, {
 			name:      "unterminated quote",
 			line:      `2026-11-27T08:15:01.104Z INFO  ip="198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west`,
-			result:    nil,
+			want:      nil,
 			shouldErr: true,
 			errVal:    ErrInvalidLine,
 		},
 		{
-			name:   "with tabs",
-			line:   "2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12			method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west",
-			result: []string{"2026-11-27T08:15:01.104Z", "INFO", "ip=198.51.100.12", "method=GET", "path=/api/v1/orders", "status=200", "latency_ms=14.2", "user=usr_8841", "region=eu-west"},
+			name: "with tabs",
+			line: "2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12			method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west",
+			want: []string{"2026-11-27T08:15:01.104Z", "INFO", "ip=198.51.100.12", "method=GET", "path=/api/v1/orders", "status=200", "latency_ms=14.2", "user=usr_8841", "region=eu-west"},
 		},
 		{
-			name:   "with special characters",
-			line:   `2026-11-27T08:15:01.104Z INFO ip=198.51.100.12	method=GET path=/api/v1/orders status=200 latency_ms=14.2 query="東京" note="café résumé"`,
-			result: []string{"2026-11-27T08:15:01.104Z", "INFO", "ip=198.51.100.12", "method=GET", "path=/api/v1/orders", "status=200", "latency_ms=14.2", `query=東京`, "note=café résumé"},
+			name: "with special characters",
+			line: `2026-11-27T08:15:01.104Z INFO ip=198.51.100.12	method=GET path=/api/v1/orders status=200 latency_ms=14.2 query="東京" note="café résumé"`,
+			want: []string{"2026-11-27T08:15:01.104Z", "INFO", "ip=198.51.100.12", "method=GET", "path=/api/v1/orders", "status=200", "latency_ms=14.2", `query=東京`, "note=café résumé"},
 		},
 		{
-			name:   "corrupt line without data",
-			line:   "CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS ::",
-			result: []string{`CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS`, "::"},
+			name: "corrupt line without data",
+			line: "CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS ::",
+			want: []string{`CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS`, "::"},
 		},
 	}
 
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			tokens, err := tokenise([]byte(c.line))
-			if c.shouldErr && !errors.Is(err, c.errVal) {
-				t.Fatalf("\nwant %q\ngot %q", c.errVal, err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tokens, err := tokenise([]byte(tt.line))
+			if tt.shouldErr && !errors.Is(err, tt.errVal) {
+				t.Fatalf("\nwant %q\ngot %q", tt.errVal, err)
 			}
 
-			if !c.shouldErr && !slices.Equal(c.result, tokens) {
-				t.Fatalf("\nwant %q\ngot %q", c.result, tokens)
+			if !tt.shouldErr && !slices.Equal(tt.want, tokens) {
+				t.Fatalf("\nwant %q\ngot %q", tt.want, tokens)
 			}
 		})
 	}
 }
 
 func TestParseLine(t *testing.T) {
-	cases := []struct {
+	tests := []struct {
 		name      string
 		timeStr   string
 		line      string
@@ -285,17 +285,17 @@ func TestParseLine(t *testing.T) {
 		},
 	}
 
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			c.result.Time, _ = time.Parse(time.RFC3339Nano, c.timeStr)
-			rec, err := ParseLine([]byte(c.line))
-			if c.shouldErr && !errors.Is(err, c.errVal) {
-				t.Fatalf("\nwant %q\ngot %q", c.errVal, err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.result.Time, _ = time.Parse(time.RFC3339Nano, tt.timeStr)
+			rec, err := ParseLine([]byte(tt.line))
+			if tt.shouldErr && !errors.Is(err, tt.errVal) {
+				t.Fatalf("\nwant %q\ngot %q", tt.errVal, err)
 			}
 
-			if !c.shouldErr && !cmp.Equal(rec, c.result) {
-				fmt.Println(cmp.Diff(rec, c.result))
-				t.Fatal("\nwant:", c.result, "\ngot:", rec)
+			if !tt.shouldErr && !cmp.Equal(rec, tt.result) {
+				fmt.Println(cmp.Diff(rec, tt.result))
+				t.Fatal("\nwant:", tt.result, "\ngot:", rec)
 			}
 		})
 	}
