@@ -7,4 +7,3 @@ A CLI tool that ingests multi-GB structured log streams and prints aggregated co
 - Memory grows with the number of distinct tracked values, not with the number
   of lines; a field like user with millions of distinct values can therefore
   grow the report.
-

@@ -2,6 +2,7 @@ package logforge
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -47,7 +48,7 @@ func ParseLevel(s string) (Level, error) {
 	case "ERROR":
 		return LevelError, nil
 	default:
-		return LevelUnknown, errors.New("invalid log level")
+		return LevelUnknown, fmt.Errorf("invalid log level: '%s'", s)
 	}
 }
 

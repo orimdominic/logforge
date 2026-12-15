@@ -25,6 +25,12 @@ func TestFilterStatusClass(t *testing.T) {
 			want:        true,
 		},
 		{
+			name:        "status:210; status class:210",
+			statusClass: "210",
+			status:      210,
+			want:        true,
+		},
+		{
 			name:        "status:200; status class:3xx",
 			statusClass: "3xx",
 			status:      200,
@@ -106,6 +112,44 @@ func TestFilterStatusRange(t *testing.T) {
 			got := flt(Record{Status: tt.status})
 			if got != tt.want {
 				t.Errorf("FilterStatusRange() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFilterStatusClasses(t *testing.T) {
+	tests := []struct {
+		name          string
+		statusClasses []int
+		status        int
+		want          bool
+	}{
+		{
+			name:          "rec.Status is in statuses",
+			statusClasses: []int{200, 201},
+			status:        200,
+			want:          true,
+		},
+		{
+			name:          "rec.Status is not statuses",
+			statusClasses: []int{200, 201},
+			status:        210,
+			want:          false,
+		},
+		{
+			name:          "no statuses provided",
+			statusClasses: []int{},
+			status:        200,
+			want:          true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			flt := FilterStatusClasses(tt.statusClasses)
+			got := flt(Record{Status: tt.status})
+			if got != tt.want {
+				t.Errorf("FilterStatusClasses() = %v, want %v", got, tt.want)
 			}
 		})
 	}

@@ -2,9 +2,11 @@ package logforge
 
 import (
 	"cmp"
+	"encoding/json"
 	"maps"
 	"math"
 	"slices"
+	"strings"
 )
 
 type Aggregator struct {
@@ -25,22 +27,56 @@ type Aggregator struct {
 type Option func(agg *Aggregator)
 
 type LatencyStats struct {
-	Count                              uint64
-	SumMS, MinMS, MaxMS, P50, P90, P99 float64
-	Buckets                            []BucketCount
+	Count   uint64        `json:"count"`
+	SumMS   float64       `json:"sum_ms"`
+	MinMS   float64       `json:"min_ms"`
+	MaxMS   float64       `json:"max_ms"`
+	P50     float64       `json:"p50_ms"`
+	P90     float64       `json:"p90_ms"`
+	P99     float64       `json:"p99_ms"`
+	Buckets []BucketCount `json:"buckets"`
+}
+
+func nullableFloat(f float64) *float64 {
+	if math.IsInf(f, 1) {
+		return nil
+	}
+	return &f
 }
 
 type BucketCount struct {
-	UpperMS float64
-	Count   uint64
+	UpperMS float64 `json:"upper_ms"`
+	Count   uint64  `json:"count"`
+}
+
+func (bc BucketCount) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		UpperMS *float64 `json:"upper_ms"`
+		Count   uint64   `json:"count"`
+	}{
+		UpperMS: nullableFloat(bc.UpperMS),
+		Count:   bc.Count,
+	})
+}
+
+type Levels [4]uint64
+
+func (ll Levels) MarshalJSON() ([]byte, error) {
+	kv := make(map[string]uint64, 4)
+	for i, l := range ll {
+		kv[Level(uint64(i)).String()] = l
+	}
+	return json.Marshal(kv)
 }
 
 type Report struct {
-	Total, Invalid, Blank uint64
-	LevelCounts           [5]uint64
-	StatusCounts          map[int]uint64
-	KeyCounts             map[string]map[string]uint64
-	Latency               LatencyStats
+	Total        uint64                       `json:"total"`
+	Invalid      uint64                       `json:"invalid"`
+	Blank        uint64                       `json:"blank"`
+	LevelCounts  Levels                       `json:"levels"`
+	StatusCounts map[int]uint64               `json:"status"`
+	KeyCounts    map[string]map[string]uint64 `json:"tracked"`
+	Latency      LatencyStats                 `json:"latency"`
 }
 
 var DefaultBucketEdges = []float64{
@@ -63,15 +99,18 @@ func WithBuckets(edges ...float64) Option {
 	}
 }
 
-func WithTrackedField(field string) Option {
+func WithTrackedField(key string) Option {
 	return func(agg *Aggregator) {
-		agg.keyCounts[field] = map[string]uint64{}
+		if strings.TrimSpace(key) != "" {
+			agg.keyCounts[key] = map[string]uint64{}
+		}
 	}
 }
 
 type Offender struct {
-	Key, Value string
-	Count      uint64
+	Key   string `json:"-"`
+	Value string `json:"value"`
+	Count uint64 `json:"count"`
 }
 
 func WithOffenderField(field string, flt Filter) Option {
@@ -190,7 +229,7 @@ func (agg *Aggregator) Report() Report {
 		Total:        agg.valid,
 		Invalid:      agg.invalid,
 		Blank:        agg.blank,
-		LevelCounts:  [5]uint64(levelCounts),
+		LevelCounts:  Levels(levelCounts),
 		StatusCounts: statusCounts,
 		KeyCounts:    keyCounts,
 		Latency: LatencyStats{

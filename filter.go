@@ -46,11 +46,30 @@ func FilterStatusClass(statusClass string) Filter {
 	}
 }
 
+func FilterStatusClasses(statuses []int) Filter {
+	return func(rec Record) bool {
+		if len(statuses) == 0 {
+			return true
+		}
+		return slices.Contains(statuses, rec.Status)
+	}
+}
+
 func FilterTimeRange(from, to time.Time) Filter {
 	return func(rec Record) bool {
 		isFrom := rec.Time.Equal(from) || rec.Time.After(from)
 		isBefore := rec.Time.Before(to)
-		return isFrom && isBefore
+
+		if !from.IsZero() && to.IsZero() {
+			return isFrom
+		}
+		if from.IsZero() && !to.IsZero() {
+			return isBefore
+		}
+		if !from.IsZero() && !to.IsZero() {
+			return isFrom && isBefore
+		}
+		return true
 	}
 }
 
@@ -70,6 +89,12 @@ func FilterField(key, value string) Filter {
 func FilterMinLatency(ms float64) Filter {
 	return func(rec Record) bool {
 		return rec.LatencyMS >= ms
+	}
+}
+
+func FilterMaxLatency(ms float64) Filter {
+	return func(rec Record) bool {
+		return rec.LatencyMS <= ms
 	}
 }
 

@@ -31,7 +31,7 @@ func TestAdd(t *testing.T) {
 		Total:       9,
 		Invalid:     1,
 		Blank:       1,
-		LevelCounts: [5]uint64{1, 3, 2, 3, 0},
+		LevelCounts: [4]uint64{1, 3, 2, 3},
 		StatusCounts: map[int]uint64{
 			200: 3, 201: 1, 404: 1, 429: 1, 500: 1, 502: 1, 503: 1,
 		},
@@ -170,7 +170,7 @@ func TestAddWithCustomBuckets(t *testing.T) {
 		Total:       9,
 		Invalid:     1,
 		Blank:       1,
-		LevelCounts: [5]uint64{1, 3, 2, 3, 0},
+		LevelCounts: [4]uint64{1, 3, 2, 3},
 		StatusCounts: map[int]uint64{
 			200: 3, 201: 1, 404: 1, 429: 1, 500: 1, 502: 1, 503: 1,
 		},
@@ -255,7 +255,7 @@ func TestAddWithSnapshotImmunity(t *testing.T) {
 		Total:       9,
 		Invalid:     1,
 		Blank:       1,
-		LevelCounts: [5]uint64{1, 3, 2, 3, 0},
+		LevelCounts: [4]uint64{1, 3, 2, 3},
 		StatusCounts: map[int]uint64{
 			200: 3, 201: 1, 404: 1, 429: 1, 500: 1, 502: 1, 503: 1,
 		},
@@ -318,7 +318,7 @@ func TestAddWithEmptyAggregator(t *testing.T) {
 		Total:        0,
 		Invalid:      0,
 		Blank:        0,
-		LevelCounts:  [5]uint64{0, 0, 0, 0, 0},
+		LevelCounts:  [4]uint64{0, 0, 0, 0},
 		StatusCounts: map[int]uint64{},
 		KeyCounts:    map[string]map[string]uint64{},
 		Latency: LatencyStats{
