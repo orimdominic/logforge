@@ -11,7 +11,7 @@ import (
 var ErrBlankLine = errors.New("blank line")
 var ErrInvalidLine = errors.New("invalid line")
 
-type Level int
+type Level uint64
 
 const (
 	LevelDebug Level = iota

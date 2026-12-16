@@ -351,3 +351,34 @@ func TestAddWithEmptyAggregator(t *testing.T) {
 		t.Fatal(cmp.Diff(gotTopN, wantTopN))
 	}
 }
+
+func TestAggregatorAddAllocations(t *testing.T) {
+	line := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west`)
+	rec, err := ParseLine(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agg := NewAggregator()
+	wantMax := float64(4)
+	allocs := testing.AllocsPerRun(300, func() {
+		agg.Add(rec)
+	})
+
+	if allocs > wantMax {
+		t.Errorf("want <= %.1f; got %.1f", wantMax, allocs)
+	}
+	t.Logf("ParseLineAllocations: %.1f allocs/op", allocs)
+}
+
+func BenchmarkAggregatorAdd(b *testing.B) {
+	b.ReportAllocs()
+	line := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west`)
+	rec, err := ParseLine(line)
+	if err != nil {
+		b.Fatal(err)
+	}
+	agg := NewAggregator()
+	for b.Loop() {
+		agg.Add(rec)
+	}
+}

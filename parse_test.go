@@ -300,3 +300,24 @@ func TestParseLine(t *testing.T) {
 		})
 	}
 }
+
+func TestParseLineAllocations(t *testing.T) {
+	line := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west`)
+	wantMax := float64(30)
+	allocs := testing.AllocsPerRun(300, func() {
+		_, _ = ParseLine(line)
+	})
+
+	if allocs > wantMax {
+		t.Errorf("want <= %.1f; got %.1f", wantMax, allocs)
+	}
+	t.Logf("ParseLineAllocations: %.1f allocs/op", allocs)
+}
+
+func BenchmarkParseLine(b *testing.B) {
+	b.ReportAllocs()
+	line := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west`)
+	for b.Loop() {
+		_, _ = ParseLine(line)
+	}
+}
