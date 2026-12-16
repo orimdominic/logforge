@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"logforge"
 	"maps"
 	"slices"
 	"strings"
 	"text/tabwriter"
+
+	"github.com/orimdominic/logforge"
 )
 
 type outReport struct {

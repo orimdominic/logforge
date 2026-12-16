@@ -3,8 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
-	"logforge"
 	"os"
+
+	"github.com/orimdominic/logforge"
 )
 
 func main() {

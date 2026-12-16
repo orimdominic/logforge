@@ -2,11 +2,12 @@ package main
 
 import (
 	"errors"
-	"logforge"
 	"math/rand"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/orimdominic/logforge"
 )
 
 func TestInvalidLines(t *testing.T) {

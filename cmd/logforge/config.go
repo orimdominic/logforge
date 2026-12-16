@@ -3,12 +3,13 @@ package main
 import (
 	"flag"
 	"fmt"
-	"logforge"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/orimdominic/logforge"
 )
 
 type keyVals map[string]string

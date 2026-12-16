@@ -4,8 +4,9 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"logforge"
 	"os"
+
+	"github.com/orimdominic/logforge"
 )
 
 func processLogs(
