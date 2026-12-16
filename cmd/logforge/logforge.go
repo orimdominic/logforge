@@ -15,7 +15,7 @@ func main() {
 	}
 
 	var wr io.WriteCloser
-	if out == "stdout" {
+	if out == "-" {
 		wr = os.Stdout
 	} else {
 		// #nosec G304,G703 -- Output path is intentionally provided by the CLI user.

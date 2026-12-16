@@ -72,7 +72,7 @@ func TestRunOut(t *testing.T) {
 		{
 			name:    "use stdout",
 			args:    []string{fxtPath},
-			wantOut: "stdout",
+			wantOut: "-",
 		},
 		{
 			name:    "use file",

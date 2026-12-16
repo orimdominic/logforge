@@ -73,7 +73,7 @@ type config struct {
 
 func parseArgs(flg *flagsConfig, args []string) error {
 	fs := flag.NewFlagSet("logforge", flag.ContinueOnError)
-	flg.out = "stdout"
+	flg.out = "-"
 	flg.format = "table"
 	flg.bucketEdges = "1,5,10,25,50,100,250,500,1000"
 
