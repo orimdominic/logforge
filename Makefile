@@ -4,7 +4,7 @@ BUILD_DIR:=build
 PLATFORMS:= linux darwin windows
 ARCHITECTURES:= amd64 arm64
 
-.PHONY: all check fmt vet build build-all test clean
+.PHONY: all check fmt vet build build-all test clean run genlog
 all: check build
 
 clean:
@@ -16,13 +16,21 @@ test:
 	@go test -race ./...
 
 fmt:
-	@gofmt -l .
+	@test -z "$$(gofmt -l .)" || (echo "run gofmt on:"; gofmt -l .; exit 1)
 
+fmtfix:
+	@gofmt -w .
 vet:
 	@go vet ./...
 
 lint:
 	@golangci-lint run ./...
+
+run:
+	@go run ./cmd/logforge $(ARGS)
+
+genlog:
+	@go run ./cmd/genlog $(ARGS)
 
 build: clean
 	@echo "Building $(APP_NAME)..."
