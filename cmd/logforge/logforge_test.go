@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +10,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-var fxtPath = filepath.Join("..", "..", "testdata", "fixture.log")
+var srcLog = filepath.Join("..", "..", "testdata", "fixture.log")
 
 func TestRunExitCode(t *testing.T) {
 	tests := []struct {
@@ -19,12 +20,12 @@ func TestRunExitCode(t *testing.T) {
 	}{
 		{
 			name:         "no flags",
-			args:         []string{fxtPath},
+			args:         []string{srcLog},
 			wantExitCode: 0,
 		},
 		{
 			name:         "invalid flag",
-			args:         []string{"-format", "xml", fxtPath},
+			args:         []string{"-format", "xml", srcLog},
 			wantExitCode: 2,
 		},
 		{
@@ -34,22 +35,22 @@ func TestRunExitCode(t *testing.T) {
 		},
 		{
 			name:         "-top without -key",
-			args:         []string{"-top", "5", fxtPath},
+			args:         []string{"-top", "5", srcLog},
 			wantExitCode: 2,
 		},
 		{
 			name:         "invalid severity",
-			args:         []string{"-severity", "UNKNOWN", fxtPath},
+			args:         []string{"-severity", "UNKNOWN", srcLog},
 			wantExitCode: 2,
 		},
 		{
 			name:         "invalid status list",
-			args:         []string{"-status", "200,abc", fxtPath},
+			args:         []string{"-status", "200,abc", srcLog},
 			wantExitCode: 2,
 		},
 		{
-			name:         "invalid latency ",
-			args:         []string{"-min-latency", "fast", fxtPath},
+			name:         "invalid latency",
+			args:         []string{"-min-latency", "fast", srcLog},
 			wantExitCode: 2,
 		},
 	}
@@ -71,12 +72,12 @@ func TestRunOut(t *testing.T) {
 	}{
 		{
 			name:    "use stdout",
-			args:    []string{fxtPath},
+			args:    []string{srcLog},
 			wantOut: "-",
 		},
 		{
 			name:    "use file",
-			args:    []string{"-o", "result.txt", fxtPath},
+			args:    []string{"-o", "result.txt", srcLog},
 			wantOut: "result.txt",
 		},
 	}
@@ -98,7 +99,7 @@ func TestRunReportJsonOutput(t *testing.T) {
 	}{
 		{
 			name: "json output with tracked and offenders",
-			args: []string{"-format", "json", "-key", "ip", "-top", "3", fxtPath},
+			args: []string{"-format", "json", "-key", "ip", "-top", "3", srcLog},
 			wantOut: `{
   "total": 9,
   "invalid": 1,
@@ -196,7 +197,7 @@ func TestRunReportJsonOutput(t *testing.T) {
 		},
 		{
 			name: "json output with -severity ERROR",
-			args: []string{"-format", "json", "-severity", "ERROR", fxtPath},
+			args: []string{"-format", "json", "-severity", "ERROR", srcLog},
 			wantOut: `{
   "total": 3,
   "invalid": 1,
@@ -269,7 +270,7 @@ func TestRunReportJsonOutput(t *testing.T) {
 		},
 		{
 			name: "json output with filter by status, top and key=ip",
-			args: []string{"-format", "json", "-status", "5xx", "-top", "5", "-key", "ip", fxtPath},
+			args: []string{"-format", "json", "-status", "5xx", "-top", "5", "-key", "ip", srcLog},
 			wantOut: `{
   "total": 3,
   "invalid": 1,
@@ -395,7 +396,7 @@ func TestInvalidOut(t *testing.T) {
 	}{
 		{
 			name: "with invalid line",
-			args: []string{"-invalid-out", invLogPath, fxtPath},
+			args: []string{"-invalid-out", invLogPath, srcLog},
 			content: `CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS ::
 `,
 			path: invLogPath},
@@ -426,7 +427,7 @@ func TestInvalidOut(t *testing.T) {
 }
 
 func TestDeterministicInput(t *testing.T) {
-	args := []string{"-format", "json", fxtPath}
+	args := []string{"-format", "json", srcLog}
 	out1, _, _, err := run(args)
 	if err != nil {
 		t.Error(err)
@@ -441,7 +442,7 @@ func TestDeterministicInput(t *testing.T) {
 }
 
 func TestTableFormat(t *testing.T) {
-	args := []string{"-status", "5xx", "-top", "5", "-key", "ip", fxtPath}
+	args := []string{"-status", "5xx", "-top", "5", "-key", "ip", srcLog}
 	content := []string{
 		"lines            total=3        invalid=1      blank=1",
 		"levels           DEBUG=0        INFO=0         WARN=0    ERROR=3",
@@ -460,5 +461,61 @@ func TestTableFormat(t *testing.T) {
 		if !strings.Contains(outStr, s) {
 			t.Errorf("outStr does not have %s", s)
 		}
+	}
+}
+
+func TestTruncatedLastLine(t *testing.T) {
+	// #nosec G304 -- Test file path is hardcoded and controlled by the test suite.
+	srcBb, err := os.ReadFile(srcLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineBb := []byte(`2026-11-27T08:15:03.890Z INFO ip=198.51.100.12 method=GET path=/api/v1/products/42 latency_ms=6.8 status=20`)
+	inLogBb := fmt.Append(srcBb, lineBb)
+	inLog := filepath.Join(t.TempDir(), "in.log")
+	// #nosec G703 -- File path is constructed from trusted test fixtures.
+	err = os.WriteFile(inLog, inLogBb, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s, _, exitCode, err := run([]string{inLog})
+	if err != nil {
+		t.Errorf("want nil err; got %v", err)
+	}
+	if exitCode != 0 {
+		t.Errorf("want exitCode==0; got %v", exitCode)
+	}
+	if !strings.Contains(s, "total=9        invalid=2      blank=1") {
+		t.Errorf("output string does not have 'total=9        invalid=2      blank=1' substring")
+		t.Log(s)
+	}
+}
+
+func TestInvalidUTF8(t *testing.T) {
+	// #nosec G304 -- Test file path is hardcoded and controlled by the test suite.
+	srcBb, err := os.ReadFile(srcLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineBb := []byte(`2026-11-27T08:15:03.890Z INFO ip=198.51.100.12 method=GET latency_ms=6.8 note=`)
+	inLogBb := fmt.Append(srcBb, lineBb, 0xff, 0xfe, []byte(" status=200 path=/api/v1/products/42"))
+	inLog := filepath.Join(t.TempDir(), "in.log")
+	// #nosec G703 -- File path is constructed from trusted test fixtures.
+	err = os.WriteFile(inLog, inLogBb, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s, _, exitCode, err := run([]string{inLog})
+	if err != nil {
+		t.Errorf("want nil err; got %v", err)
+	}
+	if exitCode != 0 {
+		t.Errorf("want exitCode==0; got %v", exitCode)
+	}
+	if !strings.Contains(s, "total=9        invalid=2      blank=1") {
+		t.Errorf("output string does not have 'total=9        invalid=2      blank=1' substring")
+		t.Log(s)
 	}
 }
