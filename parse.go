@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var ErrBlankLine = errors.New("blank line")
@@ -143,6 +144,9 @@ type Record struct {
 
 func ParseLine(line []byte) (Record, error) {
 	rec := Record{}
+	if !utf8.Valid(line) {
+		return rec, ErrInvalidLine
+	}
 	toks, err := tokenise(line)
 	if err != nil {
 		return rec, err
