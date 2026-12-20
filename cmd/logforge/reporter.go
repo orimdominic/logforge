@@ -12,171 +12,151 @@ import (
 	"github.com/orimdominic/logforge"
 )
 
-type outReport struct {
+type srcReport struct {
 	logforge.Report
 	Offenders []logforge.Offender `json:"offenders"`
 }
 
-func report(cfg *config, agg *logforge.Aggregator) (string, error) {
-	aggReport := agg.Report()
-	offenders := []logforge.Offender{}
-	if cfg.key != "" && cfg.topN != 0 {
-		offenders = agg.TopN(cfg.key, cfg.topN)
-	}
-
-	outRpt := outReport{
-		aggReport,
-		offenders,
-	}
-
-	if cfg.format == "json" {
-		return reportJson(&outRpt)
-	}
-
-	return reportTable(cfg, &outRpt)
+type reporter struct {
+	report srcReport
 }
 
-func reportJson(rpt *outReport) (string, error) {
-	bb, err := json.MarshalIndent(rpt, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	return string(bb), nil
-}
-
-func reportTable(cfg *config, rpt *outReport) (string, error) {
-	sb := strings.Builder{}
-	wr := tabwriter.NewWriter(&sb, 0, 0, 4, ' ', 0)
+func (r reporter) Table(wr io.Writer, trackedField string) error {
+	twr := tabwriter.NewWriter(wr, 0, 0, 4, ' ', 0)
+	rpt := r.report
 
 	_, err := fmt.Fprintf(
-		wr, "lines\ttotal=%d\tinvalid=%d\tblank=%d\n",
+		twr, "lines\ttotal=%d\tinvalid=%d\tblank=%d\n",
 		rpt.Total, rpt.Invalid, rpt.Blank)
 	if err != nil {
-		return "", err
+		return err
 	}
 
-	_, err = fmt.Fprintf(wr, "levels\tDEBUG=%d\tINFO=%d\tWARN=%d\tERROR=%d\n",
+	_, err = fmt.Fprintf(twr, "levels\tDEBUG=%d\tINFO=%d\tWARN=%d\tERROR=%d\n",
 		rpt.LevelCounts[0], rpt.LevelCounts[1], rpt.LevelCounts[2], rpt.LevelCounts[3])
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	_, err = fmt.Fprintf(
-		wr, "latencies(ms)\tsum=%.2f\tmin=%.2f\tmax=%.2f\n",
+		twr, "latencies(ms)\tsum=%.2f\tmin=%.2f\tmax=%.2f\n",
 		rpt.Latency.SumMS, rpt.Latency.MinMS, rpt.Latency.MaxMS)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	_, err = fmt.Fprintf(
-		wr, "percentiles\tp50=%.2f\tp90=%.2f\tp99=%.2f\n",
+		twr, "percentiles\tp50=%.2f\tp90=%.2f\tp99=%.2f\n",
 		rpt.Latency.P50, rpt.Latency.P90, rpt.Latency.P99)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	statusKeys := slices.Collect(maps.Keys(rpt.StatusCounts))
 	slices.Sort(statusKeys)
-	_, err = fmt.Fprint(wr, "status\t")
+	_, err = fmt.Fprint(twr, "status\t")
 	if err != nil {
-		return "", err
+		return err
 	}
+
 	for i, key := range statusKeys {
-		_, err = fmt.Fprintf(wr, "%d(%d) ", statusKeys[i], rpt.StatusCounts[key])
+		_, err = fmt.Fprintf(twr, "%d(%d) ", statusKeys[i], rpt.StatusCounts[key])
 		if err != nil {
-			return "", err
+			return err
 		}
 		if i%6 == 5 {
-			_, err = fmt.Fprintf(wr, "\n\t")
+			_, err = fmt.Fprintf(twr, "\n\t")
 			if err != nil {
-				return "", err
+				return err
 			}
 		}
 	}
 
-	_, err = fmt.Fprintf(wr, "\n")
+	_, err = fmt.Fprintf(twr, "\n")
 	if err != nil {
-		return "", err
+		return err
 	}
 
-	_, err = fmt.Fprint(wr, "buckets\t")
+	_, err = fmt.Fprint(twr, "buckets\t")
 	if err != nil {
-		return "", err
+		return err
 	}
 	for i, bc := range rpt.Latency.Buckets {
-		_, err = fmt.Fprintf(wr, "%.2f(%d) ", bc.UpperMS, bc.Count)
+		_, err = fmt.Fprintf(twr, "%.2f(%d) ", bc.UpperMS, bc.Count)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if i%5 == 4 {
-			_, err = fmt.Fprintf(wr, "\n\t")
+			_, err = fmt.Fprintf(twr, "\n\t")
 			if err != nil {
-				return "", err
+				return err
 			}
 		}
 	}
-	_, err = fmt.Fprint(wr, "\n")
+	_, err = fmt.Fprint(twr, "\n")
 	if err != nil {
-		return "", err
+		return err
 	}
 
-	if strings.TrimSpace(cfg.key) != "" {
-		_, err = fmt.Fprintf(wr, "tracked(%s)\t", cfg.key)
+	if strings.TrimSpace(trackedField) != "" {
+		_, err = fmt.Fprintf(twr, "tracked(%s)\t", trackedField)
 		if err != nil {
-			return "", err
+			return err
 		}
-		tracked := rpt.KeyCounts[cfg.key]
+		tracked := rpt.KeyCounts[trackedField]
 		trackedKeys := slices.Collect(maps.Keys(tracked))
 		slices.Sort(trackedKeys)
 		i := 0
 		for _, tk := range trackedKeys {
 			count := tracked[tk]
-			_, err = fmt.Fprintf(wr, "%s(%d)\t", tk, count)
+			_, err = fmt.Fprintf(twr, "%s(%d)\t", tk, count)
 			if err != nil {
-				return "", err
+				return err
 			}
 			if i%2 == 1 {
-				_, err = fmt.Fprintf(wr, "\n\t")
+				_, err = fmt.Fprintf(twr, "\n\t")
 				if err != nil {
-					return "", err
+					return err
 				}
 			}
 			i++
 		}
-		_, err = fmt.Fprint(wr, "\n")
+		_, err = fmt.Fprint(twr, "\n")
 		if err != nil {
-			return "", err
+			return err
 		}
 
-		_, err = fmt.Fprintf(wr, "offenders(%s)\t", cfg.key)
+		_, err = fmt.Fprintf(twr, "offenders(%s)\t", trackedField)
 		if err != nil {
-			return "", err
+			return err
 		}
 		for i, of := range rpt.Offenders {
-			_, err = fmt.Fprintf(wr, "%s(%d)\t", of.Value, of.Count)
+			_, err = fmt.Fprintf(twr, "%s(%d)\t", of.Value, of.Count)
 			if err != nil {
-				return "", err
+				return err
 			}
 			if i%2 == 1 {
-				_, err = fmt.Fprintf(wr, "\n\t")
+				_, err = fmt.Fprintf(twr, "\n\t")
 				if err != nil {
-					return "", err
+					return err
 				}
 			}
 		}
 	}
-	err = wr.Flush()
+
+	err = twr.Flush()
 	if err != nil {
-		return "", err
+		return err
 	}
 
-	return sb.String(), nil
+	return nil
 }
 
-func writeReport(wr io.Writer, report string) error {
-	_, err := fmt.Fprint(wr, report)
+func (r reporter) Json(wr io.Writer) error {
+	bb, err := json.MarshalIndent(r.report, "", "  ")
 	if err != nil {
-		return fmt.Errorf("error writing report: %w", err)
+		return err
 	}
-	return nil
+	_, err = fmt.Fprint(wr, string(bb))
+	return err
 }

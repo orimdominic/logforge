@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -9,60 +10,121 @@ import (
 )
 
 func main() {
-	report, out, exitCode, err := run(os.Args[1:])
+	var err error
+	agg := &logforge.Aggregator{}
+	cfg, exitCode, err := run(os.Args[1:], agg)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(exitCode)
 	}
 
-	var wr io.WriteCloser
-	if out == "-" {
-		wr = os.Stdout
-	} else {
-		// #nosec G304,G703 -- Output path is intentionally provided by the CLI user.
-		wr, err = os.OpenFile(out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "error opening file %s: %v", out, err)
-			os.Exit(1)
-		}
-
-		defer func() {
-			_ = wr.Close()
-		}()
+	wr := os.Stdout
+	if cfg.out != "-" {
+		// #nosec 302 -- Output path is intentionally provided by the CLI user.
+		wr, err = os.OpenFile(cfg.out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	}
 
-	err = writeReport(wr, report)
 	if err != nil {
-		fmt.Fprint(os.Stderr, err)
+		fmt.Fprintf(os.Stderr, "error opening file %s\n%v", cfg.out, err)
+		os.Exit(1)
+	}
+
+	err = writeReport(wr, agg, cfg)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	if cfg.out == "-" {
+		os.Exit(0)
+	}
+
+	if err := wr.Close(); err != nil {
+		fmt.Fprintf(os.Stderr, "error closing -o file\n%v", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) (string, string, int, error) {
-	flg := &flagsConfig{}
-	err := parseArgs(flg, args)
+func run(args []string, inAgg *logforge.Aggregator) (config, int, error) {
+	flg := flagsConfig{}
+	err := parseArgs(&flg, args)
 	if err != nil {
-		return "", "", 2, err
+		return config{}, 2, err
 	}
 
-	cfg := &config{}
-	err = parseFlagsConfig(flg, cfg)
+	cfg := config{}
+	err = parseFlagsConfig(&flg, &cfg)
 	if err != nil {
-		return "", "", 2, err
+		return cfg, 2, err
 	}
 
 	shouldAddRecord := setRecordFilters(cfg)
 	opts := setAggregatorOptions(cfg)
 	agg := logforge.NewAggregator(opts...)
-	err = processLogs(cfg, agg, shouldAddRecord)
-	if err != nil {
-		return "", "", 1, err
+	var invOutWr *outFileWriter
+
+	if cfg.invalidOut != "" {
+		// #nosec G304 -- Output path is explicitly provided by the CLI user.
+		fInv, err := os.OpenFile(cfg.invalidOut, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+		if err != nil && cfg.invalidOut != "" {
+			return cfg, 1, fmt.Errorf("unable to open file %s\n%w", cfg.invalidOut, err)
+		}
+
+		defer func() {
+			if fInv == nil {
+				return
+			}
+			_ = fInv.Close()
+		}()
+
+		fInvWr := bufio.NewWriterSize(fInv, 64*1024)
+		invOutWr = &outFileWriter{
+			wr:   fInvWr,
+			path: cfg.invalidOut,
+		}
 	}
 
-	out, err := report(cfg, agg)
-	if err != nil {
-		return "", "", 1, err
+	if cfg.useStdin {
+		err := processLogSource(os.Stdin, invOutWr, agg, shouldAddRecord)
+		if err != nil {
+			return cfg, 1, err
+		}
+		*inAgg = *agg
+		return cfg, 0, nil
 	}
 
-	return out, cfg.out, 0, nil
+	for _, fp := range cfg.filePaths {
+		// #nosec G304 -- Output path is explicitly provided by the CLI user.
+		src, err := os.Open(fp)
+		if err != nil {
+			return cfg, 1, fmt.Errorf("unable to open file %s\n%w", fp, err)
+		}
+
+		err = processLogSource(src, invOutWr, agg, shouldAddRecord)
+		if err != nil {
+			return cfg, 1, err
+		}
+		err = src.Close()
+		if err != nil {
+			return cfg, 1, err
+		}
+	}
+
+	*inAgg = *agg
+	return cfg, 0, nil
+}
+
+func writeReport(wr io.Writer, agg *logforge.Aggregator, cfg config) error {
+	rep := reporter{
+		report: srcReport{
+			agg.Report(),
+			agg.TopN(cfg.key, cfg.topN),
+		},
+	}
+
+	if cfg.format == "json" {
+		return rep.Json(wr)
+	}
+
+	return rep.Table(wr, cfg.key)
 }
