@@ -3,6 +3,7 @@ package logforge
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 type Aggregator struct {
 	valid, invalid, blank uint64
+	maxTracked            int
 	levelCounts           [5]uint64
 	statusCounts          map[int]uint64
 	keyCounts             map[string]map[string]uint64
@@ -107,6 +109,12 @@ func WithTrackedField(key string) Option {
 	}
 }
 
+func WithMaxTracked(n int) Option {
+	return func(agg *Aggregator) {
+		agg.maxTracked = n
+	}
+}
+
 type Offender struct {
 	Key   string `json:"-"`
 	Value string `json:"value"`
@@ -125,6 +133,7 @@ func NewAggregator(opts ...Option) *Aggregator {
 		keyCounts:       map[string]map[string]uint64{},
 		offenderFilters: map[string]Filter{},
 		offenderFields:  map[string]map[string]uint64{},
+		maxTracked:      1_000_000,
 	}
 	agg.latency.min = math.MaxFloat64
 
@@ -139,7 +148,50 @@ func NewAggregator(opts ...Option) *Aggregator {
 	return agg
 }
 
-func (agg *Aggregator) Add(rec Record) {
+func (agg *Aggregator) Add(rec Record) error {
+	for key := range agg.keyCounts {
+		val, ok := rec.Fields[key]
+		if !ok || len(val) == 0 {
+			continue
+		}
+		if agg.keyCounts[key] == nil {
+			agg.keyCounts[key] = make(map[string]uint64)
+		}
+
+		_, ok = agg.keyCounts[key][val]
+		fieldCountMaxed := len(agg.keyCounts[key]) >= agg.maxTracked
+		if !ok && fieldCountMaxed {
+			return fmt.Errorf(
+				"tracked field %s reached the cap of %d distinct values",
+				key, agg.maxTracked,
+			)
+		}
+		agg.keyCounts[key][val]++
+	}
+
+	for key, flt := range agg.offenderFilters {
+		val, ok := rec.Fields[key]
+		if !ok || len(val) == 0 {
+			continue
+		}
+		if !flt(rec) {
+			continue
+		}
+		if agg.offenderFields[key] == nil {
+			agg.offenderFields[key] = make(map[string]uint64)
+		}
+
+		_, ok = agg.offenderFields[key][val]
+		fieldCountMaxed := len(agg.offenderFields[key]) >= agg.maxTracked
+		if !ok && fieldCountMaxed {
+			return fmt.Errorf(
+				"tracked field %s reached the cap of %d distinct values",
+				key, agg.maxTracked,
+			)
+		}
+		agg.offenderFields[key][val]++
+	}
+
 	agg.valid++
 	agg.levelCounts[rec.Level]++
 	agg.statusCounts[rec.Status]++
@@ -161,30 +213,7 @@ func (agg *Aggregator) Add(rec Record) {
 		}
 	}
 
-	for key := range agg.keyCounts {
-		v, ok := rec.Fields[key]
-		if !ok || len(v) == 0 {
-			continue
-		}
-		val := rec.Fields[key]
-		if agg.keyCounts[key] == nil {
-			agg.keyCounts[key] = make(map[string]uint64)
-		}
-		agg.keyCounts[key][val]++
-	}
-
-	for key, flt := range agg.offenderFilters {
-		v, ok := rec.Fields[key]
-		if !ok || len(v) == 0 {
-			continue
-		}
-		if flt(rec) {
-			if agg.offenderFields[key] == nil {
-				agg.offenderFields[key] = make(map[string]uint64)
-			}
-			agg.offenderFields[key][v]++
-		}
-	}
+	return nil
 }
 
 func (agg *Aggregator) AddInvalid() {

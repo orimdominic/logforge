@@ -50,7 +50,7 @@ func (lt *latency) Set(val string) error {
 
 type flagsConfig struct {
 	useStdin                     bool
-	top                          int
+	top, maxTracked              int
 	key, status                  string
 	filePaths                    []string
 	minLatency, maxLatency       *latency
@@ -61,7 +61,7 @@ type flagsConfig struct {
 
 type config struct {
 	useStdin                                  bool
-	topN                                      int
+	topN, maxTracked                          int
 	buckets                                   []float64
 	from, to                                  time.Time
 	levels                                    []logforge.Level
@@ -137,6 +137,10 @@ With no file name, it reads from stdin. You can submit more than one file.`)
 		&flg.top, "top",
 		0, "rank N most common values of a field. requires -key.",
 	)
+	fs.IntVar(
+		&flg.maxTracked, "max-tracked",
+		1_000_000, "max cap of tracked distinct values per field",
+	)
 
 	flg.fields = map[string]string{}
 	fs.Var(
@@ -146,7 +150,7 @@ With no file name, it reads from stdin. You can submit more than one file.`)
 
 	err := fs.Parse(args)
 	if err != nil {
-		return fmt.Errorf("unable to parse flags: %w", err)
+		return fmt.Errorf("unable to parse flags\n%w", err)
 	}
 
 	filePaths := fs.Args()
@@ -169,6 +173,7 @@ func parseFlagsConfig(flg *flagsConfig, cfg *config) error {
 	cfg.filePaths = flg.filePaths
 	cfg.maxLatency = flg.maxLatency
 	cfg.minLatency = flg.minLatency
+	cfg.maxTracked = flg.maxTracked
 	cfg.invalidOut = strings.TrimSpace(flg.invalidOut)
 
 	if len(flg.from) > 0 {
@@ -177,6 +182,10 @@ func parseFlagsConfig(flg *flagsConfig, cfg *config) error {
 			return err
 		}
 		cfg.from = from
+	}
+
+	if cfg.maxTracked <= 0 {
+		return fmt.Errorf("max-tracked must be equal to or greater than 1")
 	}
 
 	if len(flg.to) > 0 {
@@ -243,7 +252,7 @@ func parseFlagsConfig(flg *flagsConfig, cfg *config) error {
 	return nil
 }
 
-func setRecordFilters(cfg *config) logforge.Filter {
+func setRecordFilters(cfg config) logforge.Filter {
 	flts := []logforge.Filter{}
 	if len(cfg.levels) > 0 {
 		flts = append(flts, logforge.FilterLevels(cfg.levels...))
@@ -275,8 +284,10 @@ func setRecordFilters(cfg *config) logforge.Filter {
 	return logforge.And(flts...)
 }
 
-func setAggregatorOptions(cfg *config) []logforge.Option {
-	opts := []logforge.Option{}
+func setAggregatorOptions(cfg config) []logforge.Option {
+	opts := []logforge.Option{
+		logforge.WithMaxTracked(cfg.maxTracked),
+	}
 
 	if len(cfg.buckets) > 0 {
 		opts = append(opts, logforge.WithBuckets(cfg.buckets...))

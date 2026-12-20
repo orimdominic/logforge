@@ -71,7 +71,10 @@ func TestAdd(t *testing.T) {
 			agg.AddInvalid()
 			continue
 		}
-		agg.Add(rec)
+		err = agg.Add(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	got := agg.Report()
@@ -205,7 +208,10 @@ func TestAddWithCustomBuckets(t *testing.T) {
 			continue
 		}
 
-		agg.Add(rec)
+		err = agg.Add(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	got := agg.Report()
@@ -235,13 +241,76 @@ func TestAddWithTopN(t *testing.T) {
 	for _, line := range logLines() {
 		rec, err := ParseLine([]byte(line))
 		if err == nil {
-			agg.Add(rec)
+			_ = agg.Add(rec)
 		}
 	}
 
 	got := agg.TopN("path", 10)
 	if !cmp.Equal(got, want) {
 		t.Fatal(cmp.Diff(got, want))
+	}
+}
+
+func TestAddWithMaxTracked(t *testing.T) {
+	const maxTracked = 2
+	agg := NewAggregator(
+		WithMaxTracked(maxTracked),
+		WithTrackedField("user"),
+	)
+	lines := `2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west
+2026-11-27T08:15:02.419Z WARN  ip=203.0.113.45 method=POST path=/api/v1/payments status=429 latency_ms=82.5 user=usr_8842
+2026-11-27T08:15:03.002Z ERROR ip=192.0.2.88 method=POST path=/api/v1/checkout status=502 latency_ms=1450.0 user=usr_8843`
+	var aggErr error
+	for line := range strings.SplitSeq(lines, "\n") {
+		rec, err := ParseLine([]byte(line))
+		if err != nil {
+			t.Error(err)
+		}
+		aggErr = agg.Add(rec)
+	}
+
+	if aggErr == nil {
+		t.Error("want error when field exeeds agg.maxTracked; got nil")
+	}
+
+	if !strings.Contains(aggErr.Error(), "user") || !strings.Contains(aggErr.Error(), "2") {
+		t.Error("error message does not contain field name and cap")
+	}
+
+	if len(agg.Report().KeyCounts["user"]) != maxTracked {
+		t.Errorf("want len(agg.keyCounts['user'])==%d; got len(agg.keyCounts['user'])==%d", maxTracked, (len(agg.Report().KeyCounts["user"])))
+	}
+}
+
+func TestAddWithMaxTrackedAndOffender(t *testing.T) {
+	const maxTracked = 2
+	agg := NewAggregator(
+		WithMaxTracked(maxTracked),
+		WithTrackedField("status"),
+		WithOffenderField("user", And()),
+	)
+	lines := `2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west
+2026-11-27T08:15:02.419Z WARN  ip=203.0.113.45 method=POST path=/api/v1/payments status=200 latency_ms=82.5 user=usr_8842
+2026-11-27T08:15:03.002Z ERROR ip=192.0.2.88 method=POST path=/api/v1/checkout status=200 latency_ms=1450.0 user=usr_8843`
+	var aggErr error
+	for line := range strings.SplitSeq(lines, "\n") {
+		rec, err := ParseLine([]byte(line))
+		if err != nil {
+			t.Error(err)
+		}
+		aggErr = agg.Add(rec)
+	}
+
+	if aggErr == nil {
+		t.Error("want error when field exeeds agg.maxTracked; got nil")
+	}
+
+	if !strings.Contains(aggErr.Error(), "user") || !strings.Contains(aggErr.Error(), "2") {
+		t.Error("error message does not contain field name and cap")
+	}
+
+	if len(agg.offenderFields["user"]) != maxTracked {
+		t.Errorf("want len(agg.offenderFields['user'])==%d; got len(agg.offenderFields['user'])==%d", maxTracked, (len(agg.offenderFields["user"])))
 	}
 }
 
@@ -295,7 +364,10 @@ func TestAddWithSnapshotImmunity(t *testing.T) {
 			agg.AddInvalid()
 			continue
 		}
-		agg.Add(rec)
+		err = agg.Add(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	got := agg.Report()
@@ -304,8 +376,10 @@ func TestAddWithSnapshotImmunity(t *testing.T) {
 	}
 
 	rec, _ := ParseLine([]byte(logLines()[0]))
-	agg.Add(rec)
-
+	err := agg.Add(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !cmp.Equal(got, want) {
 		t.Fatal(cmp.Diff(got, want))
 	}
@@ -361,7 +435,10 @@ func TestAggregatorAddAllocations(t *testing.T) {
 	agg := NewAggregator()
 	wantMax := float64(4)
 	allocs := testing.AllocsPerRun(300, func() {
-		agg.Add(rec)
+		err := agg.Add(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
 	})
 
 	if allocs > wantMax {
@@ -379,6 +456,9 @@ func BenchmarkAggregatorAdd(b *testing.B) {
 	}
 	agg := NewAggregator()
 	for b.Loop() {
-		agg.Add(rec)
+		err = agg.Add(rec)
+		if err != nil {
+			b.Fatal(err)
+		}
 	}
 }
