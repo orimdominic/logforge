@@ -3,6 +3,7 @@ package logforge
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -191,7 +192,7 @@ func ParseLine(line []byte) (Record, error) {
 			rec.Path = v
 		case "latency_ms":
 			rec.LatencyMS, err = strconv.ParseFloat(v, 64)
-			if err != nil {
+			if err != nil || math.IsNaN(rec.LatencyMS) || math.IsInf(rec.LatencyMS, 0) {
 				return rec, ErrInvalidLine
 			}
 		default:

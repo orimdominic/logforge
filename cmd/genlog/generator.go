@@ -30,7 +30,7 @@ func run(args []string) {
 	} else {
 		wr, err = os.OpenFile(cfg.out, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error opening file %s: %v", cfg.out, err)
+			fmt.Fprintf(os.Stderr, "error opening file %s\n%v", cfg.out, err)
 			os.Exit(1)
 		}
 

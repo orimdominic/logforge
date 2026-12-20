@@ -283,6 +283,18 @@ func TestParseLine(t *testing.T) {
 				},
 			},
 		},
+		{
+			name:      "latency=nan",
+			line:      `user=user_01 method="GET" region=us_east latency=NaN`,
+			shouldErr: true,
+			errVal:    ErrInvalidLine,
+		},
+		{
+			name:      "latency=inf",
+			line:      `user=user_01 method="GET" region=us_east latency=Inf`,
+			shouldErr: true,
+			errVal:    ErrInvalidLine,
+		},
 	}
 
 	for _, tt := range tests {
