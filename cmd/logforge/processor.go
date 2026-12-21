@@ -17,12 +17,14 @@ type outFileWriter struct {
 func processLogSource(
 	src io.Reader, invFileWr *outFileWriter,
 	agg *logforge.Aggregator, shouldAddRecord logforge.Filter,
+	decoder string,
 ) error {
 	sc := bufio.NewScanner(src)
+	dec := logforge.NewDecoder(decoder)
 	for sc.Scan() {
 		var err error
 		line := sc.Bytes()
-		rec, err := logforge.ParseLine(line)
+		rec, err := dec.Decode(line)
 
 		if errors.Is(err, logforge.ErrBlankLine) {
 			agg.AddBlank()

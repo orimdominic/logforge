@@ -11,8 +11,12 @@ a **streaming log aggregator**.
 For example:
 
 ```bash
-logforge -key user -top 3 orders.log user.log
+logforge -key user -top 3 order.log user.log
+```
 
+Result:
+
+```text
 lines              total=9        invalid=1      blank=1
 levels             DEBUG=1        INFO=3         WARN=2    ERROR=3
 latencies(ms)      sum=4033.80    min=0.90       max=2105.30
@@ -32,6 +36,7 @@ For help, run `logforge -h`
 
 | flag                                 | what it does                                                     | default              |
 | ------------------------------------ | ---------------------------------------------------------------- | -------------------- |
+| `-decode`                            | indicates the log type (kv, clf, json, auto)                     | kv                   |
 | `-format json` or `-format table`    | the shape of the report                                          | table                |
 | `-severity DEBUG,INFO,...`           | use only lines with these severities                             | all                  |
 | `-from`, `-to` (RFC3339)             | use lines at or after `-from`, and before `-to`                  | no limit             |

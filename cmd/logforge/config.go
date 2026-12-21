@@ -56,6 +56,7 @@ type flagsConfig struct {
 	minLatency, maxLatency       *latency
 	out, invalidOut, bucketEdges string
 	format, severity, from, to   string
+	decoder                      string
 	fields                       keyVals
 }
 
@@ -69,6 +70,7 @@ type config struct {
 	statuses                                  []int
 	minLatency, maxLatency                    *latency
 	format, out, invalidOut, key, statusClass string
+	decoder                                   string
 	fields                                    keyVals
 }
 
@@ -77,6 +79,7 @@ func parseArgs(flg *flagsConfig, args []string) error {
 	flg.out = "-"
 	flg.format = "table"
 	flg.bucketEdges = "1,5,10,25,50,100,250,500,1000"
+	flg.decoder = "kv"
 
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, `
@@ -120,6 +123,10 @@ With no file name, it reads from stdin. You can submit more than one file.`)
 		"custom latency bucket edges; comma-separated list.",
 	)
 	fs.StringVar(&flg.key, "key", "", "the field to use with -top")
+	fs.StringVar(
+		&flg.decoder, "decode", flg.decoder,
+		"Indicates the log type (kv, clf, json, auto)",
+	)
 
 	fs.Var(
 		flg.minLatency, "min-latency",
@@ -175,6 +182,7 @@ func parseFlagsConfig(flg *flagsConfig, cfg *config) error {
 	cfg.minLatency = flg.minLatency
 	cfg.maxTracked = flg.maxTracked
 	cfg.invalidOut = strings.TrimSpace(flg.invalidOut)
+	cfg.decoder = flg.decoder
 
 	if len(flg.from) > 0 {
 		from, err := time.Parse(time.RFC3339Nano, flg.from)
@@ -249,6 +257,10 @@ func parseFlagsConfig(flg *flagsConfig, cfg *config) error {
 		}
 	}
 
+	decoders := []string{"kv", "json", "clf", "auto"}
+	if !slices.Contains(decoders, cfg.decoder) {
+		return fmt.Errorf("invalid -decode value %s. use one of: kv, json, clf, auto", cfg.decoder)
+	}
 	return nil
 }
 
