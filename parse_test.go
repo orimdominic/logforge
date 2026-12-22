@@ -144,7 +144,7 @@ func TestParseLine(t *testing.T) {
 			errVal:    ErrBlankLine,
 		},
 		{
-			name:      "bad latency",
+			name:      "invalid latency",
 			line:      `2026-11-27T08:15:01.104Z INFO latency_ms=fast`,
 			shouldErr: true,
 			errVal:    ErrInvalidLine,
@@ -174,7 +174,7 @@ func TestParseLine(t *testing.T) {
 			errVal:    ErrInvalidLine,
 		},
 		{
-			name:      "key/value level",
+			name:      "invalid level format",
 			line:      `2026-11-27T08:15:01.104Z level=info ip=10.0.0.1`,
 			shouldErr: true,
 			errVal:    ErrInvalidLine,
