@@ -122,6 +122,7 @@ This proves report determinism. Generator determinism is covered by
 
 ## Notes
 
+- common log format always returns LevelInfo
 - Memory does not grow with the number of lines. It grows with the number of
   distinct values in a tracked field, up to the cap below.
 - Maximum acceptable line size is 64 KiB; anything larger ends the run with exit 1.

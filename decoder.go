@@ -3,6 +3,7 @@ package logforge
 import (
 	"bytes"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -157,7 +158,98 @@ func (jsd jsonDecoder) Decode(line []byte) (Record, error) {
 type clfDecoder struct{}
 
 func (clfd clfDecoder) Decode(line []byte) (Record, error) {
-	return ParseLine(line)
+	rec := Record{
+		Level:  LevelInfo,
+		Fields: map[string]string{},
+	}
+	if !utf8.Valid(line) {
+		return rec, ErrInvalidLine
+	}
+	if len(bytes.TrimSpace(line)) == 0 {
+		return rec, ErrBlankLine
+	}
+
+	parts := strings.SplitN(string(line), " ", 4)
+	if len(parts) != 4 {
+		return rec, ErrInvalidLine
+	}
+
+	if parts[0] != "-" {
+		rec.IP = parts[0]
+		rec.Fields["ip"] = parts[0]
+	}
+
+	parts = strings.SplitN(parts[3], "] ", 2)
+	if len(parts) != 2 {
+		return rec, ErrInvalidLine
+	}
+	dateStr, ok := strings.CutPrefix(parts[0], "[")
+	if !ok {
+		return rec, ErrInvalidLine
+	}
+	date, err := time.Parse("02/Jan/2006:15:04:05 -0700", dateStr)
+	if err != nil {
+		return rec, ErrInvalidLine
+	}
+	rec.Time = date
+
+	var nSpaces int
+	var pos int
+	for i := len(parts[1]) - 1; i >= 0; i-- {
+		if parts[1][i] == ' ' {
+			nSpaces++
+		}
+		if nSpaces == 2 {
+			pos = i
+			break
+		}
+	}
+	if pos == 0 || nSpaces != 2 {
+		return rec, ErrInvalidLine
+	}
+	end := parts[1][pos+1:]
+	endParts := strings.Fields(end)
+	if len(endParts) != 2 {
+		return rec, ErrInvalidLine
+	}
+
+	if endParts[0] != "-" {
+		rec.Status, err = strconv.Atoi(endParts[0])
+		if err != nil {
+			return rec, ErrInvalidLine
+		}
+		rec.Fields["status"] = endParts[0]
+	}
+
+	if endParts[1] != "-" {
+		rec.Fields["bytes"] = endParts[1]
+	}
+
+	request := parts[1][:pos]
+	request, ok = strings.CutPrefix(request, "\"")
+	if !ok {
+		return rec, ErrInvalidLine
+	}
+	request, ok = strings.CutSuffix(request, "\"")
+	if !ok {
+		return rec, ErrInvalidLine
+	}
+	parts = strings.Fields(request)
+	if len(parts) != 3 {
+		return rec, ErrInvalidLine
+	}
+
+	if parts[0] != "-" {
+		rec.Method = parts[0]
+		rec.Fields["method"] = parts[0]
+	}
+
+	if parts[1] != "-" {
+		rec.Path = parts[1]
+		rec.Fields["path"] = parts[1]
+	}
+
+	return rec, nil
 }
 
 type autoDecoder struct{}

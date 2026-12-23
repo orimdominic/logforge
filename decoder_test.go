@@ -162,4 +162,168 @@ func TestJsonDecoder(t *testing.T) {
 	}
 }
 
+func TestCLFDecoder(t *testing.T) {
+	tests := []struct {
+		name    string
+		line    string
+		timeStr string
+		want    Record
+		wantErr error
+	}{
+		{
+			name:    "valid with all fields",
+			line:    `192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" 200 1234`,
+			timeStr: "21/Dec/2026:07:31:45 +0100",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    200,
+				LatencyMS: 0,
+				IP:        "192.168.1.10",
+				Method:    "GET",
+				Path:      "/index.html",
+				Fields: map[string]string{
+					"bytes":  "1234",
+					"ip":     "192.168.1.10",
+					"method": "GET",
+					"path":   "/index.html",
+					"status": "200",
+				},
+			},
+		},
+		{
+			name:    "valid with IP not set",
+			line:    `- - - [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" 200 1234`,
+			timeStr: "21/Dec/2026:07:31:45 +0100",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    200,
+				LatencyMS: 0,
+				IP:        "",
+				Method:    "GET",
+				Path:      "/index.html",
+				Fields: map[string]string{
+					"bytes":  "1234",
+					"method": "GET",
+					"path":   "/index.html",
+					"status": "200",
+				},
+			},
+		},
+		{
+			name:    "valid bytes zero",
+			line:    `10.0.0.1 - - [21/Dec/2026:07:31:45 +0000] "POST /api/login HTTP/1.0" 401 0`,
+			timeStr: "21/Dec/2026:07:31:45 +0000",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    401,
+				LatencyMS: 0,
+				IP:        "10.0.0.1",
+				Method:    "POST",
+				Path:      "/api/login",
+				Fields: map[string]string{
+					"bytes":  "0",
+					"ip":     "10.0.0.1",
+					"method": "POST",
+					"path":   "/api/login",
+					"status": "401"},
+			},
+		},
+		{
+			name:    "valid with bytes not set",
+			line:    `10.0.0.1 - - [21/Dec/2026:07:31:45 +0000] "POST /api/login HTTP/1.0" 401 -`,
+			timeStr: "21/Dec/2026:07:31:45 +0000",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    401,
+				LatencyMS: 0,
+				IP:        "10.0.0.1",
+				Method:    "POST",
+				Path:      "/api/login",
+				Fields: map[string]string{
+					"ip":     "10.0.0.1",
+					"method": "POST",
+					"path":   "/api/login",
+					"status": "401",
+				},
+			},
+		},
+		{
+			name:    "valid with status not set",
+			line:    `10.0.0.1 - - [21/Dec/2026:07:31:45 +0000] "POST /api/login HTTP/1.0" - 1234`,
+			timeStr: "21/Dec/2026:07:31:45 +0000",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    0,
+				LatencyMS: 0,
+				IP:        "10.0.0.1",
+				Method:    "POST",
+				Path:      "/api/login",
+				Fields: map[string]string{
+					"bytes":  "1234",
+					"ip":     "10.0.0.1",
+					"method": "POST",
+					"path":   "/api/login",
+				},
+			},
+		},
+		{
+			name:    "valid with ip, status, method, path not set",
+			line:    `- - - [21/Dec/2026:07:31:45 +0000] "- - HTTP/1.0" - 1234`,
+			timeStr: "21/Dec/2026:07:31:45 +0000",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    0,
+				LatencyMS: 0,
+				IP:        "",
+				Method:    "",
+				Path:      "",
+				Fields: map[string]string{
+					"bytes": "1234",
+				},
+			},
+		},
+		{
+			name:    "invalid request under-split",
+			line:    `192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET" 200 1234`,
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "invalid status",
+			line:    `192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" abc 1234`,
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "invalid timestamp",
+			line:    `192.168.1.10 - john [not-a-date] "GET /index.html HTTP/1.1" 200 1234`,
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "truncated line",
+			line:    `192.168.1.10 - - [21/Dec/2026:07:31:45 +0100`,
+			wantErr: ErrInvalidLine,
+		},
+	}
+
+	dec := clfDecoder{}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := dec.Decode([]byte(tt.line))
+			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
+				t.Fatalf("want %q\ngot %q", tt.wantErr, err)
+			}
+
+			if tt.wantErr != nil {
+				return
+			}
+
+			recTime, err := time.Parse("02/Jan/2006:15:04:05 -0700", tt.timeStr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.want.Time = recTime
+			if !cmp.Equal(tt.want, got) {
+				t.Error(cmp.Diff(tt.want, got))
+			}
+		})
+	}
 }
