@@ -278,39 +278,42 @@ func TestRunReportJsonOutput(t *testing.T) {
 }`,
 		},
 	}
-	for _, tc := range tests {
-		agg := logforge.Aggregator{}
-		cfg, _, err := run(tc.args, &agg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		buf := bytes.Buffer{}
-		err = writeReport(&buf, &agg, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		outStr := buf.String()
-		for line := range strings.SplitSeq(tc.want, "\n") {
-			if !strings.Contains(outStr, line) {
-				t.Errorf("outStr does not have %s", line)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			agg := logforge.Aggregator{}
+			cfg, _, err := run(tt.args, &agg)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
+			buf := bytes.Buffer{}
+			err = writeReport(&buf, &agg, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			outStr := buf.String()
+			for line := range strings.SplitSeq(tt.want, "\n") {
+				if !strings.Contains(outStr, line) {
+					t.Errorf("outStr does not have %s", line)
+				}
+			}
+		})
 	}
 }
 
 func TestTableFormat(t *testing.T) {
 	args := []string{"-status", "5xx", "-top", "5", "-key", "ip", srcLog}
 	want := []string{
-		"lines            total=3        invalid=1      blank=1",
-		"levels           DEBUG=0        INFO=0         WARN=0    ERROR=3",
-		"latencies(ms)    sum=3865.70    min=310.40     max=2105.30",
-		"percentiles      p50=1000.00    p90=1000.00    p99=1000.00",
+		"lines            total=3       invalid=1     blank=1",
+		"levels           DEBUG=0       INFO=0        WARN=0    ERROR=3",
+		"latencies(ms)    sum=3865.7    min=310.4     max=2105.3",
+		"percentiles      p50=1000.0    p90=1000.0    p99=1000.0",
 		"status           500(1) 502(1) 503(1)",
-		"buckets          1.00(0) 5.00(0) 10.00(0) 25.00(0) 50.00(0)",
+		"buckets          1.0(0) 5.0(0) 10.0(0) 25.0(0) 50.0(0)",
+		"             100.0(0) 250.0(0) 500.0(1) 1000.0(0) +Inf(2)",
 		"tracked(ip)      192.0.2.88(1)      198.51.100.12(1)",
-		"203.0.113.45(1)",
+		"             203.0.113.45(1)",
 		"offenders(ip)    192.0.2.88(1)      198.51.100.12(1)",
-		"203.0.113.45(1)",
+		"             203.0.113.45(1)",
 	}
 
 	agg := logforge.Aggregator{}
@@ -326,7 +329,7 @@ func TestTableFormat(t *testing.T) {
 	outStr := buf.String()
 	for _, line := range want {
 		if !strings.Contains(outStr, line) {
-			t.Errorf("outStr does not have %s", line)
+			t.Errorf("outStr does not have %q", line)
 		}
 	}
 }
