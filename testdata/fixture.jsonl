@@ -1,7 +1,9 @@
 {"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200,"latency_ms":14.2,"user":"usr_8841","region":"eu-west"}
 {"time":"2026-11-27T08:15:02.419Z","level":"WARN","ip":"203.0.113.45","method":"POST","path":"/api/v1/payments","status":429,"latency_ms":82.5,"user":"usr_1029","retry_after":"5"}
 {"time":"2026-11-27T08:15:03.002Z","level":"ERROR","ip":"192.0.2.88","method":"POST","path":"/api/v1/checkout","status":502,"latency_ms":1450.0,"err":"upstream_timeout","attempt":"3"}
+CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS ::
 {"time":"2026-11-27T08:15:03.890Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/products/42","status":200,"latency_ms":6.8,"note":"café résumé"}
+
 {"time":"2026-11-27T08:15:05.112Z","level":"DEBUG","ip":"10.24.0.19","method":"GET","path":"/healthz","status":200,"latency_ms":0.9}
 {"time":"2026-11-27T08:15:06.501Z","level":"ERROR","ip":"203.0.113.45","method":"DELETE","path":"/api/v1/sessions/991","status":500,"latency_ms":310.4,"user":"usr_1029"}
 {"time":"2026-11-27T08:15:07.220Z","level":"WARN","ip":"198.51.100.77","method":"GET","path":"/api/v1/search","status":404,"latency_ms":19.1,"query":"東京"}

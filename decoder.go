@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type Decoder interface {
@@ -19,11 +20,22 @@ func (kvd kvDecoder) Decode(line []byte) (Record, error) {
 
 type jsonDecoder struct{}
 
+func skipByField(key string) bool {
+	switch key {
+	case "latency_ms", "path", "method", "ip", "level", "time", "status":
+		return true
+	}
+	return false
+}
+
 func (jsd jsonDecoder) Decode(line []byte) (Record, error) {
 	rec := Record{
 		Fields: map[string]string{},
 	}
-	if strings.TrimSpace(string(line)) == "" {
+	if !utf8.Valid(line) {
+		return rec, ErrInvalidLine
+	}
+	if len(bytes.TrimSpace(line)) == 0 {
 		return rec, ErrBlankLine
 	}
 
@@ -32,35 +44,14 @@ func (jsd jsonDecoder) Decode(line []byte) (Record, error) {
 	if err != nil {
 		return rec, ErrInvalidLine
 	}
-	required := map[string]bool{
-		"time": true, "level": true, "ip": true, "status": true,
-		"method": true, "path": true, "latency_ms": true,
-	}
-	for field := range required {
-		v, ok := valByField[field]
-		if !ok {
-			return rec, ErrInvalidLine
-		}
-		invalid := bytes.Equal(v, []byte("null")) || bytes.Equal(v, []byte(""))
-		if invalid {
-			return rec, ErrInvalidLine
-		}
-		var s string
-		err := json.Unmarshal(v, &s)
-		if err != nil {
-			rec.Fields[field] = string(v)
-			continue
-		}
-		rec.Fields[field] = s
-	}
 
-	var timeStr string
+	var date string
 	raw := valByField["time"]
-	err = json.Unmarshal(raw, &timeStr)
+	err = json.Unmarshal(raw, &date)
 	if err != nil {
 		return rec, ErrInvalidLine
 	}
-	rec.Time, err = time.Parse(time.RFC3339Nano, string(timeStr))
+	rec.Time, err = time.Parse(time.RFC3339Nano, string(date))
 	if err != nil {
 		return rec, ErrInvalidLine
 	}
@@ -76,51 +67,91 @@ func (jsd jsonDecoder) Decode(line []byte) (Record, error) {
 		return rec, ErrInvalidLine
 	}
 
-	raw = valByField["ip"]
-	err = json.Unmarshal(raw, &rec.IP)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-
-	raw = valByField["status"]
-	err = json.Unmarshal(raw, &rec.Status)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-
-	raw = valByField["method"]
-	err = json.Unmarshal(raw, &rec.Method)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-
-	raw = valByField["path"]
-	err = json.Unmarshal(raw, &rec.Path)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-
-	raw = valByField["latency_ms"]
-	err = json.Unmarshal(raw, &rec.LatencyMS)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-
-	for key, val := range valByField {
-		_, ok := required[key]
-		if ok {
-			continue
+	raw, ok := valByField["ip"]
+	if ok {
+		if bytes.Equal(raw, []byte("null")) {
+			return rec, ErrInvalidLine
 		}
-		var s string
-		err := json.Unmarshal(val, &s)
+		err = json.Unmarshal(raw, &rec.IP)
 		if err != nil {
-			rec.Fields[key] = string(val)
-			continue
+			return rec, ErrInvalidLine
 		}
-		rec.Fields[key] = s
+		rec.Fields["ip"] = rec.IP
 	}
 
-	return rec, err
+	raw, ok = valByField["status"]
+	if ok {
+		if bytes.Equal(raw, []byte("null")) {
+			return rec, ErrInvalidLine
+		}
+		err = json.Unmarshal(raw, &rec.Status)
+		if err != nil {
+			return rec, ErrInvalidLine
+		}
+		rec.Fields["status"] = string(raw)
+	}
+
+	raw, ok = valByField["method"]
+	if ok {
+		if bytes.Equal(raw, []byte("null")) {
+			return rec, ErrInvalidLine
+		}
+		err = json.Unmarshal(raw, &rec.Method)
+		if err != nil {
+			return rec, ErrInvalidLine
+		}
+		rec.Fields["method"] = rec.Method
+	}
+
+	raw, ok = valByField["path"]
+	if ok {
+		if bytes.Equal(raw, []byte("null")) {
+			return rec, ErrInvalidLine
+		}
+		err = json.Unmarshal(raw, &rec.Path)
+		if err != nil {
+			return rec, ErrInvalidLine
+		}
+		rec.Fields["path"] = rec.Path
+	}
+
+	raw, ok = valByField["latency_ms"]
+	if ok {
+		if bytes.Equal(raw, []byte("null")) {
+			return rec, ErrInvalidLine
+		}
+		err = json.Unmarshal(raw, &rec.LatencyMS)
+		if err != nil {
+			return rec, ErrInvalidLine
+		}
+		rec.Fields["latency_ms"] = string(raw)
+	}
+
+	for field, raw := range valByField {
+		if len(raw) == 0 {
+			return rec, ErrInvalidLine
+		}
+		if skipByField(field) {
+			continue
+		}
+		switch raw[0] {
+		case '"':
+			var s string
+			err := json.Unmarshal(raw, &s)
+			if err != nil {
+				return rec, ErrInvalidLine
+			}
+			rec.Fields[field] = s
+		case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+			rec.Fields[field] = string(raw)
+		case 't', 'f':
+			rec.Fields[field] = string(raw)
+		default:
+			return rec, ErrInvalidLine
+		}
+	}
+
+	return rec, nil
 }
 
 type clfDecoder struct{}
