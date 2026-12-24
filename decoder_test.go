@@ -75,18 +75,18 @@ func TestJsonDecoder(t *testing.T) {
 			timeStr: "2026-11-27T08:15:01.104Z",
 		},
 		{
-			name: "contains null extra",
-			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraNull":null`),
+			name:    "contains null extra",
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraNull":null`),
 			wantErr: ErrInvalidLine,
 		},
 		{
-			name: "contains array extra",
-			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraArray":["1"]`),
+			name:    "contains array extra",
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraArray":["1"]`),
 			wantErr: ErrInvalidLine,
 		},
 		{
-			name: "contains object extra",
-			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraObject":{"key":"value"}}`),
+			name:    "contains object extra",
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraObject":{"key":"value"}}`),
 			wantErr: ErrInvalidLine,
 		},
 		{
@@ -135,15 +135,18 @@ func TestJsonDecoder(t *testing.T) {
 			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","path":null`),
 			wantErr: ErrInvalidLine,
 		},
-		// TODO add tests from TestParseLine
 	}
 
-	dec := jsonDecoder{}
+	dec := NewDecoder("json")
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := dec.Decode(tt.line)
 			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
 				t.Fatalf("want %q\ngot %q", tt.wantErr, err)
+			}
+
+			if tt.wantErr == nil && err != nil {
+				t.Fatalf("want nil error; got %q", err)
 			}
 
 			if tt.wantErr != nil {
@@ -304,12 +307,16 @@ func TestCLFDecoder(t *testing.T) {
 		},
 	}
 
-	dec := clfDecoder{}
+	dec := NewDecoder("clf")
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := dec.Decode([]byte(tt.line))
 			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
 				t.Fatalf("want %q\ngot %q", tt.wantErr, err)
+			}
+
+			if tt.wantErr == nil && err != nil {
+				t.Fatalf("want nil error; got %q", err)
 			}
 
 			if tt.wantErr != nil {
