@@ -34,20 +34,20 @@ offenders(user)    usr_1029(2)    usr_8841(2)
 
 For help, run `logforge -h`
 
-| flag                                 | what it does                                                     | default              |
-| ------------------------------------ | ---------------------------------------------------------------- | -------------------- |
-| `-decode`                            | indicates the log type (kv, clf, json, auto)                     | kv                   |
-| `-format json` or `-format table`    | the shape of the report                                          | table                |
-| `-severity DEBUG,INFO,...`           | use only lines with these severities                             | all                  |
-| `-from`, `-to` (RFC3339)             | use lines at or after `-from`, and before `-to`                  | no limit             |
-| `-status 200,502` or `-status 5xx`   | use only these status codes, or a class like `5xx`               | all                  |
-| `-field key=value`                   | use only lines with this pair. Repeatable. All pairs must match. | none                 |
-| `-min-latency ms`, `-max-latency ms` | use only lines in this latency range                             | no limit             |
-| `-top N` + `-key field`              | rank N most common values of a field. `-top` requires `-key`.    | none                 |
-| `-max-tracked N`                     | most distinct values kept per tracked or offender field          | `1000000`            |
-| `-bucket-edges 1,5,10,...`           | custom latency bucket edges, as a comma list                     | `DefaultBucketEdges` |
-| `-invalid-out path`                  | write every invalid line, unchanged, to this sidecar file        | none                 |
-| `-o path`                            | write the report to this file instead of stdout                  | stdout               |
+| flag                                         | what it does                                                     | default              |
+| -------------------------------------------- | ---------------------------------------------------------------- | -------------------- |
+| `-decode` (kv\|clf\|json\|auto)              | indicates the log type                                           | kv                   |
+| `-format` (table\|json)                      | the shape of the report                                          | table                |
+| `-severity` (DEBUG\|INFO\|json\|WARN\|ERROR) | use only lines with these severities. Accepts multpile values.   | all                  |
+| `-from`, `-to` (RFC3339)                     | use lines at or after `-from`, and before `-to`                  | no limit             |
+| `-status 200,502` or `-status 5xx`           | use only these status codes, or a class like `5xx`               | all                  |
+| `-field key=value`                           | use only lines with this pair. Repeatable. All pairs must match. | none                 |
+| `-min-latency ms`, `-max-latency ms`         | use only lines in this latency range                             | no limit             |
+| `-top N` + `-key field`                      | rank N most common values of a field. `-top` requires `-key`.    | none                 |
+| `-max-tracked N`                             | most distinct values kept per tracked or offender field          | `1000000`            |
+| `-bucket-edges 1,5,10,...`                   | custom latency bucket edges, as a comma list                     | `DefaultBucketEdges` |
+| `-invalid-out path`                          | write every invalid line, unchanged, to this sidecar file        | none                 |
+| `-o path`                                    | write the report to this file instead of stdout                  | stdout               |
 
 **`DefaultBucketEdges`**: [1, 5, 10, 25, 50, 100, 250, 500, 1000, +Inf]
 

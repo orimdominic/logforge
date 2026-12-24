@@ -327,3 +327,135 @@ func TestCLFDecoder(t *testing.T) {
 		})
 	}
 }
+
+func TestAutoDecoderSingleLines(t *testing.T) {
+	tests := []struct {
+		name    string
+		line    []byte
+		want    Record
+		timeStr string
+		wantErr error
+	}{
+		{
+			name:    "valid kv",
+			timeStr: "2026-11-27T08:15:01.104Z",
+			line:    []byte("2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west"),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "198.51.100.12",
+				Method:    "GET",
+				Path:      "/api/v1/orders",
+				Status:    200,
+				LatencyMS: 14.2,
+				Fields: map[string]string{
+					"user":       "usr_8841",
+					"region":     "eu-west",
+					"ip":         "198.51.100.12",
+					"method":     "GET",
+					"path":       "/api/v1/orders",
+					"status":     "200",
+					"latency_ms": "14.2",
+				},
+			},
+		},
+		{
+			name:    "valid json",
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200,"latency_ms":14.2,"user":"usr_8841","region":"eu-west"}`),
+			timeStr: "2026-11-27T08:15:01.104Z",
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "198.51.100.12",
+				Method:    "GET",
+				Path:      "/api/v1/orders",
+				Status:    200,
+				LatencyMS: 14.2,
+				Fields: map[string]string{
+					"user":       "usr_8841",
+					"region":     "eu-west",
+					"ip":         "198.51.100.12",
+					"method":     "GET",
+					"path":       "/api/v1/orders",
+					"status":     "200",
+					"latency_ms": "14.2",
+				},
+			},
+		},
+		{
+			name:    "valid clf",
+			line:    []byte(`192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" 200 1234`),
+			timeStr: "2026-12-21T07:31:45+01:00",
+			want: Record{
+				Level:     LevelInfo,
+				Status:    200,
+				LatencyMS: 0,
+				IP:        "192.168.1.10",
+				Method:    "GET",
+				Path:      "/index.html",
+				Fields: map[string]string{
+					"bytes":  "1234",
+					"ip":     "192.168.1.10",
+					"method": "GET",
+					"path":   "/index.html",
+					"status": "200",
+				},
+			},
+		},
+		{
+			name:    "misdetection line",
+			line:    []byte(`2026-11-27T08:15:01.104Z 192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" 200 1234`),
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "blank line",
+			line:    []byte("  "),
+			wantErr: ErrBlankLine,
+		},
+		{
+			name:    "invalid json line",
+			line:    []byte("{}"),
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "invalid 18-byte line",
+			line:    []byte("2026-11-27T08:15:0"),
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "invalid 1-byte line",
+			line:    []byte("1"),
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "invalid 5-byte line",
+			line:    []byte("12345"),
+			wantErr: ErrInvalidLine,
+		},
+	}
+
+	dec := NewDecoder("auto")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := dec.Decode([]byte(tt.line))
+			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
+				t.Fatalf("want %q got %q", tt.wantErr, err)
+			}
+
+			if tt.wantErr == nil && err != nil {
+				t.Fatalf("want nil error; got %q", err)
+			}
+
+			if tt.wantErr != nil {
+				return
+			}
+
+			recTime, err := time.Parse(time.RFC3339Nano, tt.timeStr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.want.Time = recTime
+			if !cmp.Equal(tt.want, got) {
+				t.Fatal(cmp.Diff(tt.want, got))
+			}
+		})
+	}
+}

@@ -239,3 +239,36 @@ func TestInvalidUTF8(t *testing.T) {
 		)
 	}
 }
+
+func TestMixedLines(t *testing.T) {
+	lines := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west
+{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200,"latency_ms":14.2,"user":"usr_8841","region":"eu-west"}
+
+corrupt-line
+192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" 200 1234`)
+	inLog := filepath.Join(t.TempDir(), "mixed.log")
+	// #nosec G703 -- File path is constructed from trusted test fixtures.
+	err := os.WriteFile(inLog, lines, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agg := logforge.Aggregator{}
+	_, exitCode, err := run([]string{"-decode", "auto", inLog}, &agg)
+	if err != nil {
+		t.Errorf("want nil err; got %v", err)
+	}
+	if exitCode != 0 {
+		t.Errorf("want exitCode==0; got %v", exitCode)
+	}
+	got := agg.Report()
+	want := logforge.Report{Total: 3, Blank: 1, Invalid: 1}
+
+	if got.Blank != want.Blank || want.Invalid != got.Invalid || got.Total != want.Total {
+		t.Fatalf(
+			"want blank=%d,invalid=%d,total=%d got blank=%d,invalid=%d,total=%d",
+			want.Blank, want.Invalid, want.Total, got.Blank, got.Invalid, got.Total,
+		)
+	}
+
+}

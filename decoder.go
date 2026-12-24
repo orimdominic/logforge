@@ -255,8 +255,27 @@ func (clfd clfDecoder) Decode(line []byte) (Record, error) {
 type autoDecoder struct{}
 
 func (autod autoDecoder) Decode(line []byte) (Record, error) {
+	if !utf8.Valid(line) {
+		return Record{}, ErrInvalidLine
+	}
 
-	return ParseLine(line)
+	trimmed := bytes.TrimSpace(line)
+	if len(trimmed) == 0 {
+		return Record{}, ErrBlankLine
+	}
+
+	if len(trimmed) > 1 && trimmed[0] == '{' && trimmed[len(trimmed)-1] == '}' {
+		return jsonDecoder{}.Decode(line)
+	}
+
+	if len(trimmed) > 20 {
+		_, err := time.Parse("2006-01-02T15:04:05", string(trimmed[:19]))
+		if err == nil {
+			return kvDecoder{}.Decode(line)
+		}
+	}
+
+	return clfDecoder{}.Decode(line)
 }
 
 func NewDecoder(name string) Decoder {
