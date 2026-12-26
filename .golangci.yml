@@ -1,0 +1,12 @@
+# Default lint profile, used when the submitted project has no .golangci.yml of its own.
+version: "2"
+linters:
+  default: standard        # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose            # unclosed HTTP response bodies
+    - contextcheck         # functions that should receive/propagate a context
+    - errorlint            # errors.Is/As and %w misuse
+    - gosec                # common security problems
+    - noctx                # HTTP requests without context
+    - prealloc             # slices that could be preallocated
+    - unconvert

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -269,5 +270,61 @@ corrupt-line
 			"want blank=%d,invalid=%d,total=%d got blank=%d,invalid=%d,total=%d",
 			want.Blank, want.Invalid, want.Total, got.Blank, got.Invalid, got.Total,
 		)
+	}
+}
+
+func TestReportsMatchAcrossFormats(t *testing.T) {
+	reports := make([]string, 3)
+	aggs := make([]*logforge.Aggregator, 3)
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{
+			name: "kv",
+			args: []string{"-format", "json", "-decode", "kv", filepath.Join("../../testdata/golden.kv.log")},
+		},
+		{
+			name: "json",
+			args: []string{"-format", "json", "-decode", "json", filepath.Join("../../testdata/golden.json.log")},
+		},
+		{
+			name: "clf",
+			args: []string{"-format", "json", "-decode", "clf", filepath.Join("../../testdata/golden.clf.log")},
+		},
+	}
+
+	for i, tt := range tests {
+		agg := logforge.NewAggregator()
+		cfg, _, err := run(tt.args, agg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		buf := bytes.Buffer{}
+		err = writeReport(&buf, agg, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports[i] = buf.String()
+		aggs[i] = agg
+	}
+
+	for i, agg := range aggs {
+		if agg.Report().Total != 1000 {
+			t.Fatalf("agg[%d].Report().Total != 1000", i)
+		}
+	}
+
+	if reports[0] != reports[1] {
+		fmt.Println(reports[0], "\n", reports[1])
+		t.Fatal("kv report != json report")
+	}
+
+	if reports[1] != reports[2] {
+		t.Fatal("json report != clf report")
+	}
+
+	if reports[0] != reports[2] {
+		t.Fatal("kv report != clf report")
 	}
 }
