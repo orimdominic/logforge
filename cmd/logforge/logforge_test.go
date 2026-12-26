@@ -270,5 +270,4 @@ corrupt-line
 			want.Blank, want.Invalid, want.Total, got.Blank, got.Invalid, got.Total,
 		)
 	}
-
 }

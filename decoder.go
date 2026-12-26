@@ -3,6 +3,9 @@ package logforge
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -21,18 +24,42 @@ func (kvd kvDecoder) Decode(line []byte) (Record, error) {
 
 type jsonDecoder struct{}
 
-func skipByField(key string) bool {
-	switch key {
-	case "latency_ms", "path", "method", "ip", "level", "time", "status":
-		return true
+func skipNonPrimitive(dec *json.Decoder, token json.Token) error {
+	delim, ok := token.(json.Delim)
+	if !ok || (delim != '{' && delim != '[') {
+		return nil
 	}
-	return false
+
+	depth := 1
+
+	for depth > 0 {
+		tk, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		delim, ok = tk.(json.Delim)
+		if !ok { // then is a primitive key/token
+			continue
+		}
+		switch delim {
+		case '{', '[':
+			depth++
+
+		case '}', ']':
+			depth--
+		}
+		if depth == 0 {
+			return nil
+		}
+	}
+
+	return nil
 }
 
 func (jsd jsonDecoder) Decode(line []byte) (Record, error) {
-	rec := Record{
-		Fields: map[string]string{},
-	}
+	var rec Record
+	rec.Fields = map[string]string{}
+
 	if !utf8.Valid(line) {
 		return rec, ErrInvalidLine
 	}
@@ -40,116 +67,163 @@ func (jsd jsonDecoder) Decode(line []byte) (Record, error) {
 		return rec, ErrBlankLine
 	}
 
-	valByField := map[string]json.RawMessage{}
-	err := json.Unmarshal(line, &valByField)
+	var hasTime bool
+	var hasLevel bool
+	dec := json.NewDecoder(bytes.NewReader(line))
+	tk, err := dec.Token()
 	if err != nil {
 		return rec, ErrInvalidLine
 	}
-
-	var date string
-	raw := valByField["time"]
-	err = json.Unmarshal(raw, &date)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-	rec.Time, err = time.Parse(time.RFC3339Nano, string(date))
-	if err != nil {
+	delim, ok := tk.(json.Delim)
+	if !ok || delim != '{' {
 		return rec, ErrInvalidLine
 	}
 
-	var levelStr string
-	raw = valByField["level"]
-	err = json.Unmarshal(raw, &levelStr)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-	rec.Level, err = ParseLevel(levelStr)
-	if err != nil {
-		return rec, ErrInvalidLine
-	}
-
-	raw, ok := valByField["ip"]
-	if ok {
-		if bytes.Equal(raw, []byte("null")) {
-			return rec, ErrInvalidLine
-		}
-		err = json.Unmarshal(raw, &rec.IP)
+	for dec.More() {
+		token, err := dec.Token()
 		if err != nil {
 			return rec, ErrInvalidLine
 		}
-		rec.Fields["ip"] = rec.IP
-	}
 
-	raw, ok = valByField["status"]
-	if ok {
-		if bytes.Equal(raw, []byte("null")) {
+		key, ok := token.(string)
+		if !ok {
 			return rec, ErrInvalidLine
 		}
-		err = json.Unmarshal(raw, &rec.Status)
-		if err != nil {
-			return rec, ErrInvalidLine
-		}
-		rec.Fields["status"] = string(raw)
-	}
 
-	raw, ok = valByField["method"]
-	if ok {
-		if bytes.Equal(raw, []byte("null")) {
-			return rec, ErrInvalidLine
-		}
-		err = json.Unmarshal(raw, &rec.Method)
-		if err != nil {
-			return rec, ErrInvalidLine
-		}
-		rec.Fields["method"] = rec.Method
-	}
-
-	raw, ok = valByField["path"]
-	if ok {
-		if bytes.Equal(raw, []byte("null")) {
-			return rec, ErrInvalidLine
-		}
-		err = json.Unmarshal(raw, &rec.Path)
-		if err != nil {
-			return rec, ErrInvalidLine
-		}
-		rec.Fields["path"] = rec.Path
-	}
-
-	raw, ok = valByField["latency_ms"]
-	if ok {
-		if bytes.Equal(raw, []byte("null")) {
-			return rec, ErrInvalidLine
-		}
-		err = json.Unmarshal(raw, &rec.LatencyMS)
-		if err != nil {
-			return rec, ErrInvalidLine
-		}
-		rec.Fields["latency_ms"] = string(raw)
-	}
-
-	for field, raw := range valByField {
-		if len(raw) == 0 {
-			return rec, ErrInvalidLine
-		}
-		if skipByField(field) {
-			continue
-		}
-		switch raw[0] {
-		case '"':
-			var s string
-			err := json.Unmarshal(raw, &s)
+		switch key {
+		case "time":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			s, ok := val.(string)
+			if !ok {
+				return rec, ErrInvalidLine
+			}
+			rec.Time, err = time.Parse(time.RFC3339Nano, s)
 			if err != nil {
 				return rec, ErrInvalidLine
 			}
-			rec.Fields[field] = s
-		case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
-			rec.Fields[field] = string(raw)
-		case 't', 'f':
-			rec.Fields[field] = string(raw)
+			hasTime = true
+
+		case "level":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			s, ok := val.(string)
+			if !ok {
+				return rec, ErrInvalidLine
+			}
+			rec.Level, err = ParseLevel(s)
+			if err != nil {
+				return rec, ErrInvalidLine
+			}
+			hasLevel = true
+
+		case "status":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			f, ok := val.(float64)
+			if !ok || math.Trunc(f) != f {
+				return rec, ErrInvalidLine
+			}
+			rec.Status = int(f)
+			rec.Fields["status"] = strconv.Itoa(int(f))
+
+		case "latency_ms":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			f, ok := val.(float64)
+			if !ok {
+				return rec, ErrInvalidLine
+			}
+			rec.LatencyMS = f
+			rec.Fields["latency_ms"] = strconv.FormatFloat(f, 'f', -1, 64)
+
+		case "ip":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			s, ok := val.(string)
+			if !ok {
+				return rec, ErrInvalidLine
+			}
+			rec.IP = s
+			rec.Fields["ip"] = s
+
+		case "method":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			s, ok := val.(string)
+			if !ok {
+				return rec, ErrInvalidLine
+			}
+			rec.Method = s
+			rec.Fields["method"] = s
+
+		case "path":
+			val, err := dec.Token()
+			if err != nil || val == nil {
+				return rec, ErrInvalidLine
+			}
+			s, ok := val.(string)
+			if !ok {
+				return rec, ErrInvalidLine
+			}
+			rec.Path = s
+			rec.Fields["path"] = s
+
 		default:
-			return rec, ErrInvalidLine
+			val, err := dec.Token()
+			if err != nil {
+				return rec, ErrInvalidLine
+			}
+			if val == nil {
+				continue
+			}
+			switch val := val.(type) {
+			case string:
+				rec.Fields[key] = val
+			case bool:
+				rec.Fields[key] = strconv.FormatBool(val)
+			case float64:
+				if math.Trunc(val) == val {
+					rec.Fields[key] = strconv.Itoa(int(val))
+					continue
+				}
+				rec.Fields[key] = strconv.FormatFloat(val, 'f', -1, 64)
+			default:
+				err := skipNonPrimitive(dec, val)
+				if err != nil {
+					return rec, ErrInvalidLine
+				}
+				continue
+			}
 		}
+	}
+
+	tk, err = dec.Token()
+	if err != nil {
+		return rec, ErrInvalidLine
+	}
+	delim, ok = tk.(json.Delim)
+	if !ok || delim != '}' {
+		return rec, ErrInvalidLine
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return rec, ErrInvalidLine
+	}
+
+	if !hasTime || !hasLevel {
+		return rec, ErrInvalidLine
 	}
 
 	return rec, nil

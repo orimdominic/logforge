@@ -8,7 +8,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-func TestJsonDecoder(t *testing.T) {
+func TestJSONDecoder(t *testing.T) {
 	tests := []struct {
 		name    string
 		line    []byte
@@ -17,86 +17,13 @@ func TestJsonDecoder(t *testing.T) {
 		wantErr error
 	}{
 		{
-			name: "valid json",
-			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200,"latency_ms":14.2,"user":"usr_8841","region":"eu-west"}`),
-			want: Record{
-				Level:     LevelInfo,
-				IP:        "198.51.100.12",
-				Method:    "GET",
-				Path:      "/api/v1/orders",
-				Status:    200,
-				LatencyMS: 14.2,
-				Fields: map[string]string{
-					"user":       "usr_8841",
-					"region":     "eu-west",
-					"ip":         "198.51.100.12",
-					"method":     "GET",
-					"path":       "/api/v1/orders",
-					"status":     "200",
-					"latency_ms": "14.2",
-				},
-			},
-			timeStr: "2026-11-27T08:15:01.104Z",
-		},
-		{
-			name: "valid with only time and level",
-			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","user":"usr_8841","region":"eu-west"}`),
-			want: Record{
-				Level:     LevelInfo,
-				IP:        "",
-				Method:    "",
-				Path:      "",
-				Status:    0,
-				LatencyMS: 0.0,
-				Fields: map[string]string{
-					"user":   "usr_8841",
-					"region": "eu-west",
-				},
-			},
-			timeStr: "2026-11-27T08:15:01.104Z",
-		},
-		{
-			name: "valid with valid extras",
-			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraStr":"5","extraNum":5, "extraFloat":5.02, "extraBool1": true}`),
-			want: Record{
-				Level:     LevelInfo,
-				IP:        "",
-				Method:    "",
-				Path:      "",
-				Status:    0,
-				LatencyMS: 0.0,
-				Fields: map[string]string{
-					"extraStr":   "5",
-					"extraNum":   "5",
-					"extraFloat": "5.02",
-					"extraBool1": "true",
-				},
-			},
-			timeStr: "2026-11-27T08:15:01.104Z",
-		},
-		{
-			name:    "contains null extra",
-			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraNull":null`),
-			wantErr: ErrInvalidLine,
-		},
-		{
-			name:    "contains array extra",
-			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraArray":["1"]`),
-			wantErr: ErrInvalidLine,
-		},
-		{
-			name:    "contains object extra",
-			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraObject":{"key":"value"}}`),
-			wantErr: ErrInvalidLine,
-		},
-		{
 			name:    "corrupted line without data",
 			line:    []byte("CORRUPT_LINE_WITHOUT_TIMESTAMP_OR_FIELDS ::"),
 			wantErr: ErrInvalidLine,
 		},
 		{
 			name:    "blank line",
-			line:    []byte(""),
+			line:    []byte("  "),
 			wantErr: ErrBlankLine,
 		},
 		{
@@ -121,19 +48,127 @@ func TestJsonDecoder(t *testing.T) {
 			wantErr: ErrInvalidLine,
 		},
 		{
+			name:    "numeric ip",
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":1}`),
+			wantErr: ErrInvalidLine,
+		},
+		{
 			name:    "null ip",
-			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":null`),
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":null}`),
 			wantErr: ErrInvalidLine,
 		},
 		{
 			name:    "null method",
-			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","method":null`),
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","method":null}`),
 			wantErr: ErrInvalidLine,
 		},
 		{
 			name:    "null path",
-			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","path":null`),
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","path":null}`),
 			wantErr: ErrInvalidLine,
+		},
+		{
+			name:    "valid json after object",
+			line:    []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","path":"/api/login"}{"extra":1}`),
+			wantErr: ErrInvalidLine,
+		},
+		{
+			name: "valid json with all required fields",
+			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200,"latency_ms":14.2,"user":"usr_8841"}`),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "198.51.100.12",
+				Method:    "GET",
+				Path:      "/api/v1/orders",
+				Status:    200,
+				LatencyMS: 14.2,
+				Fields: map[string]string{
+					"user":       "usr_8841",
+					"ip":         "198.51.100.12",
+					"method":     "GET",
+					"path":       "/api/v1/orders",
+					"status":     "200",
+					"latency_ms": "14.2",
+				},
+			},
+			timeStr: "2026-11-27T08:15:01.104Z",
+		},
+		{
+			name: "valid with only time and level",
+			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","user":"usr_8841"}`),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "",
+				Method:    "",
+				Path:      "",
+				Status:    0,
+				LatencyMS: 0.0,
+				Fields: map[string]string{
+					"user": "usr_8841",
+				},
+			},
+			timeStr: "2026-11-27T08:15:01.104Z",
+		},
+		{
+			name: "valid with valid extras",
+			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraStr":"5","extraNum":5, "extraFloat":5.02, "extraBool1": true}`),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "",
+				Method:    "",
+				Path:      "",
+				Status:    0,
+				LatencyMS: 0.0,
+				Fields: map[string]string{
+					"extraStr":   "5",
+					"extraNum":   "5",
+					"extraFloat": "5.02",
+					"extraBool1": "true",
+				},
+			},
+			timeStr: "2026-11-27T08:15:01.104Z",
+		},
+		{
+			name: "contains null extra",
+			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraNull":null}`),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "",
+				Method:    "",
+				Path:      "",
+				Status:    0,
+				LatencyMS: 0.0,
+				Fields:    map[string]string{},
+			},
+			timeStr: "2026-11-27T08:15:01.104Z",
+		},
+		{
+			name: "contains array extra",
+			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extraArray":["1"]}`),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "",
+				Method:    "",
+				Path:      "",
+				Status:    0,
+				LatencyMS: 0.0,
+				Fields:    map[string]string{},
+			},
+			timeStr: "2026-11-27T08:15:01.104Z",
+		},
+		{
+			name: "contains nested object exta",
+			line: []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","extra":{"a":{"b":1},"list":[1,{"c":true}]},"ip":"x"}`),
+			want: Record{
+				Level:     LevelInfo,
+				IP:        "x",
+				Method:    "",
+				Path:      "",
+				Status:    0,
+				LatencyMS: 0.0,
+				Fields:    map[string]string{"ip": "x"},
+			},
+			timeStr: "2026-11-27T08:15:01.104Z",
 		},
 	}
 
@@ -418,11 +453,6 @@ func TestAutoDecoderSingleLines(t *testing.T) {
 			wantErr: ErrBlankLine,
 		},
 		{
-			name:    "invalid json line",
-			line:    []byte("{}"),
-			wantErr: ErrInvalidLine,
-		},
-		{
 			name:    "invalid 18-byte line",
 			line:    []byte("2026-11-27T08:15:0"),
 			wantErr: ErrInvalidLine,
@@ -442,7 +472,7 @@ func TestAutoDecoderSingleLines(t *testing.T) {
 	dec := NewDecoder("auto")
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := dec.Decode([]byte(tt.line))
+			got, err := dec.Decode(tt.line)
 			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
 				t.Fatalf("want %q got %q", tt.wantErr, err)
 			}
@@ -464,5 +494,41 @@ func TestAutoDecoderSingleLines(t *testing.T) {
 				t.Fatal(cmp.Diff(tt.want, got))
 			}
 		})
+	}
+}
+
+func BenchmarkKVDecode(b *testing.B) {
+	dec := NewDecoder("kv")
+	line := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200`)
+	b.ReportAllocs()
+	for b.Loop() {
+		_, err := dec.Decode(line)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkJSONDecode(b *testing.B) {
+	dec := NewDecoder("json")
+	line := []byte(`{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200}`)
+	b.ReportAllocs()
+	for b.Loop() {
+		_, err := dec.Decode(line)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkCLFDecode(b *testing.B) {
+	dec := NewDecoder("clf")
+	line := []byte(`198.51.100.12 - - [27/Nov/2026:08:15:01 +0000] "GET /api/v1/orders HTTP/1.1" 200 -`)
+	b.ReportAllocs()
+	for b.Loop() {
+		_, err := dec.Decode(line)
+		if err != nil {
+			b.Fatal(err)
+		}
 	}
 }

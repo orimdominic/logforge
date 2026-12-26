@@ -4,16 +4,19 @@ BUILD_DIR:=build
 PLATFORMS:= linux darwin windows
 ARCHITECTURES:= amd64 arm64
 
-.PHONY: all check fmt vet build build-all test clean run genlog
+.PHONY: all check fmt vet build build-all test clean run genlog lint bench
 all: check build
 
 clean:
 	@rm -rf $(BUILD_DIR)
 
-check: fmt vet lint test
+check: fmt vet lint test bench
 
 test:
-	@go test -race ./...
+	@go test -race -count=1 ./...
+
+bench:
+	@go test -bench=. -benchmem -count=3
 
 fmt:
 	@test -z "$$(gofmt -l .)" || (echo "run gofmt on:"; gofmt -l .; exit 1)

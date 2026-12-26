@@ -71,12 +71,14 @@ Benchmarks ran on linux/amd64, Intel i7-11370H. Max RSS means the largest
 amount of memory the operating system recorded for one run, in kilobytes.
 Determinism means the same input bytes give the same output bytes on every run.
 
-Run with: `go test -bench . -benchmem ./...`
+Run with: `make bench`
 
 | function               | ns/op | B/op | allocs/op | ceiling      |
 | ---------------------- | ----- | ---- | --------- | ------------ |
-| BenchmarkAggregatorAdd | 52.60 | 0    | 0         | 4 allocs/op  |
-| BenchmarkParseLine     | 2549  | 864  | 13        | 30 allocs/op |
+| BenchmarkAggregatorAdd | 63.53 | 0    | 0         | 4 allocs/op  |
+| BenchmarkKVDecode      | 1768  | 560  | 9         |              |
+| BenchmarkJSONDecode    | 4075  | 1136 | 33        |              |
+| BenchmarkCLFDecode     | 1750  | 608  | 7         |              |
 
 ### Flat memory
 
