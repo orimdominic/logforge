@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -237,5 +238,93 @@ func TestInvalidUTF8(t *testing.T) {
 			"want blank=1 invalid=2 total=9 got blank=%d invalid=%d total=%d",
 			rpt.Blank, rpt.Invalid, rpt.Total,
 		)
+	}
+}
+
+func TestMixedLines(t *testing.T) {
+	lines := []byte(`2026-11-27T08:15:01.104Z INFO  ip=198.51.100.12 method=GET path=/api/v1/orders status=200 latency_ms=14.2 user=usr_8841 region=eu-west
+{"time":"2026-11-27T08:15:01.104Z","level":"INFO","ip":"198.51.100.12","method":"GET","path":"/api/v1/orders","status":200,"latency_ms":14.2,"user":"usr_8841","region":"eu-west"}
+
+corrupt-line
+192.168.1.10 - john [21/Dec/2026:07:31:45 +0100] "GET /index.html HTTP/1.1" 200 1234`)
+	inLog := filepath.Join(t.TempDir(), "mixed.log")
+	// #nosec G703 -- File path is constructed from trusted test fixtures.
+	err := os.WriteFile(inLog, lines, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agg := logforge.Aggregator{}
+	_, exitCode, err := run([]string{"-decode", "auto", inLog}, &agg)
+	if err != nil {
+		t.Errorf("want nil err; got %v", err)
+	}
+	if exitCode != 0 {
+		t.Errorf("want exitCode==0; got %v", exitCode)
+	}
+	got := agg.Report()
+	want := logforge.Report{Total: 3, Blank: 1, Invalid: 1}
+
+	if got.Blank != want.Blank || want.Invalid != got.Invalid || got.Total != want.Total {
+		t.Fatalf(
+			"want blank=%d,invalid=%d,total=%d got blank=%d,invalid=%d,total=%d",
+			want.Blank, want.Invalid, want.Total, got.Blank, got.Invalid, got.Total,
+		)
+	}
+}
+
+func TestReportsMatchAcrossFormats(t *testing.T) {
+	reports := make([]string, 3)
+	aggs := make([]*logforge.Aggregator, 3)
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{
+			name: "kv",
+			args: []string{"-format", "json", "-decode", "kv", filepath.Join("../../testdata/golden.kv.log")},
+		},
+		{
+			name: "json",
+			args: []string{"-format", "json", "-decode", "json", filepath.Join("../../testdata/golden.json.log")},
+		},
+		{
+			name: "clf",
+			args: []string{"-format", "json", "-decode", "clf", filepath.Join("../../testdata/golden.clf.log")},
+		},
+	}
+
+	for i, tt := range tests {
+		agg := logforge.NewAggregator()
+		cfg, _, err := run(tt.args, agg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		buf := bytes.Buffer{}
+		err = writeReport(&buf, agg, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports[i] = buf.String()
+		aggs[i] = agg
+	}
+
+	for i, agg := range aggs {
+		if agg.Report().Total != 1000 {
+			t.Fatalf("agg[%d].Report().Total != 1000", i)
+		}
+	}
+
+	if reports[0] != reports[1] {
+		fmt.Println(reports[0], "\n", reports[1])
+		t.Fatal("kv report != json report")
+	}
+
+	if reports[1] != reports[2] {
+		t.Fatal("json report != clf report")
+	}
+
+	if reports[0] != reports[2] {
+		t.Fatal("kv report != clf report")
 	}
 }

@@ -85,7 +85,10 @@ func run(args []string, inAgg *logforge.Aggregator) (config, int, error) {
 	}
 
 	if cfg.useStdin {
-		err := processLogSource(os.Stdin, invOutWr, agg, shouldAddRecord)
+		err := processLogSource(
+			os.Stdin, invOutWr, agg,
+			shouldAddRecord, cfg.decoder,
+		)
 		if err != nil {
 			return cfg, 1, err
 		}
@@ -100,7 +103,10 @@ func run(args []string, inAgg *logforge.Aggregator) (config, int, error) {
 			return cfg, 1, fmt.Errorf("unable to open file %s\n%w", fp, err)
 		}
 
-		err = processLogSource(src, invOutWr, agg, shouldAddRecord)
+		err = processLogSource(
+			src, invOutWr, agg,
+			shouldAddRecord, cfg.decoder,
+		)
 		if err != nil {
 			return cfg, 1, err
 		}

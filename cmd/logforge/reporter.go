@@ -39,14 +39,14 @@ func (r reporter) Table(wr io.Writer, trackedField string) error {
 	}
 
 	_, err = fmt.Fprintf(
-		twr, "latencies(ms)\tsum=%.2f\tmin=%.2f\tmax=%.2f\n",
+		twr, "latencies(ms)\tsum=%.1f\tmin=%.1f\tmax=%.1f\n",
 		rpt.Latency.SumMS, rpt.Latency.MinMS, rpt.Latency.MaxMS)
 	if err != nil {
 		return err
 	}
 
 	_, err = fmt.Fprintf(
-		twr, "percentiles\tp50=%.2f\tp90=%.2f\tp99=%.2f\n",
+		twr, "percentiles\tp50=%.1f\tp90=%.1f\tp99=%.1f\n",
 		rpt.Latency.P50, rpt.Latency.P90, rpt.Latency.P99)
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func (r reporter) Table(wr io.Writer, trackedField string) error {
 		return err
 	}
 	for i, bc := range rpt.Latency.Buckets {
-		_, err = fmt.Fprintf(twr, "%.2f(%d) ", bc.UpperMS, bc.Count)
+		_, err = fmt.Fprintf(twr, "%.1f(%d) ", bc.UpperMS, bc.Count)
 		if err != nil {
 			return err
 		}
