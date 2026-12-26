@@ -1,10 +1,14 @@
 # logforge
 
-A CLI tool that ingests multi-GB structured log streams and prints aggregated counts,
-status histograms, latency percentiles and top-N offenders with flat memory - basically,
-a **streaming log aggregator**.
+A CLI tool that ingests JSON, key/value and common log format logs and prints
+aggregated counts, status histograms, latency percentiles and top-N offenders
+with flat memory. It's basically a **streaming log aggregator**.
 
 ## Usage
+
+<p>
+  <img src="./assets/demo.gif" width="800" alt="Project demo"/>
+</p>
 
 `logforge [flags] [file ...]`
 
@@ -50,6 +54,8 @@ For help, run `logforge -h`
 | `-o path`                                    | write the report to this file instead of stdout                  | stdout               |
 
 **`DefaultBucketEdges`**: [1, 5, 10, 25, 50, 100, 250, 500, 1000, +Inf]
+
+<!-- ## Installation -->
 
 ## Local Development
 
