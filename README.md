@@ -1,8 +1,46 @@
 # logforge
 
-A CLI tool that ingests JSON, key/value and common log format logs and prints
-aggregated counts, status histograms, latency percentiles and top-N offenders
-with flat memory. It's basically a **streaming log aggregator**.
+LogForge is a lightweight, streaming log analyzer that turns massive JSON,
+key-value, and common log format files into actionable insights.
+
+## Use cases
+
+- Investigate API performance and slow endpoints
+- Troubleshoot production errors faster from log files
+- Detect suspicious activity from users and other log metrics
+- Analyze huge log files without exhausting memory
+
+## Installation
+
+Download and install the executable binary from the [GitHub releases page](https://github.com/orimdominic/logforge/releases)
+
+### Linux
+
+```sh
+TAG=<tag-name>
+curl -sL "https://github.com/orimdominic/logforge/releases/download/${TAG}/logforge-${TAG}-linux-amd64" -o loforge
+chmod +x logforge
+sudo mv logforge /usr/bin
+```
+
+### MacOS
+
+```sh
+TAG=<tag-name>
+curl -sL "https://github.com/orimdominic/logforge/releases/download/${TAG}/logforge-${TAG}-darwin-amd64" -o loforge
+chmod +x logforge
+sudo mv logforge /usr/bin
+```
+
+### Windows
+
+```powershell
+$TAG = "<tag-name>"
+$url = "https://github.com/orimdominic/logforge/releases/download/$TAG/logforge-${TAG}-windows-amd64"
+$output = "logforge.exe"
+Invoke-WebRequest -Uri $url -OutFile $output
+.\logforge.exe
+```
 
 ## Usage
 
@@ -12,7 +50,7 @@ with flat memory. It's basically a **streaming log aggregator**.
 
 `logforge [flags] [file ...]`
 
-For example:
+Example:
 
 ```bash
 logforge -key user -top 3 order.log user.log
@@ -36,26 +74,34 @@ offenders(user)    usr_1029(2)    usr_8841(2)
                    usr_5512(1)
 ```
 
+Other examples:
+
+```bash
+# show the top 5 users that had errors logged for them
+logforge -severity ERROR -top 5 -key user production.log
+
+# using the json log file - api.log, find all request with latency >= 1000 milliseconds
+logforge -decode json -min-latency 1000 api.log
+```
+
 For help, run `logforge -h`
 
-| flag                                         | what it does                                                     | default              |
-| -------------------------------------------- | ---------------------------------------------------------------- | -------------------- |
-| `-decode` (kv\|clf\|json\|auto)              | indicates the log type                                           | kv                   |
-| `-format` (table\|json)                      | the shape of the report                                          | table                |
-| `-severity` (DEBUG\|INFO\|json\|WARN\|ERROR) | use only lines with these severities. Accepts multpile values.   | all                  |
-| `-from`, `-to` (RFC3339)                     | use lines at or after `-from`, and before `-to`                  | no limit             |
-| `-status 200,502` or `-status 5xx`           | use only these status codes, or a class like `5xx`               | all                  |
-| `-field key=value`                           | use only lines with this pair. Repeatable. All pairs must match. | none                 |
-| `-min-latency ms`, `-max-latency ms`         | use only lines in this latency range                             | no limit             |
-| `-top N` + `-key field`                      | rank N most common values of a field. `-top` requires `-key`.    | none                 |
-| `-max-tracked N`                             | most distinct values kept per tracked or offender field          | `1000000`            |
-| `-bucket-edges 1,5,10,...`                   | custom latency bucket edges, as a comma list                     | `DefaultBucketEdges` |
-| `-invalid-out path`                          | write every invalid line, unchanged, to this sidecar file        | none                 |
-| `-o path`                                    | write the report to this file instead of stdout                  | stdout               |
+| flag                                   | what it does                                                     | default              |
+| -------------------------------------- | ---------------------------------------------------------------- | -------------------- |
+| `-decode` (kv\|clf\|json\|auto)        | indicates the log type                                           | kv                   |
+| `-format` (table\|json)                | the shape of the report                                          | table                |
+| `-severity` (DEBUG\|INFO\|WARN\|ERROR) | use only lines with these severities. Accepts multpile values.   | all                  |
+| `-from`, `-to` (RFC3339)               | use lines at or after `-from`, and before `-to`                  | no limit             |
+| `-status 200,502` or `-status 5xx`     | use only these status codes, or a class like `5xx`               | all                  |
+| `-field key=value`                     | use only lines with this pair. Repeatable. All pairs must match. | none                 |
+| `-min-latency`, `-max-latency`         | use only lines in this millisecond latency range                 | no limit             |
+| `-top N` + `-key field`                | rank N most common values of a field. `-top` requires `-key`.    | none                 |
+| `-max-tracked`                         | most distinct values kept per tracked or offender field          | `1000000`            |
+| `-bucket-edges 1,5,10,...`             | custom latency bucket edges, as a comma list                     | `DefaultBucketEdges` |
+| `-invalid-out`                         | write every invalid line, unchanged, to this sidecar file        | none                 |
+| `-o`                                   | write the report to this file instead of stdout                  | stdout               |
 
 **`DefaultBucketEdges`**: [1, 5, 10, 25, 50, 100, 250, 500, 1000, +Inf]
-
-<!-- ## Installation -->
 
 ## Local Development
 
@@ -79,12 +125,12 @@ Determinism means the same input bytes give the same output bytes on every run.
 
 Run with: `make bench`
 
-| function               | ns/op | B/op | allocs/op | ceiling      |
-| ---------------------- | ----- | ---- | --------- | ------------ |
-| BenchmarkAggregatorAdd | 63.53 | 0    | 0         | 4 allocs/op  |
-| BenchmarkKVDecode      | 1768  | 560  | 9         |              |
-| BenchmarkJSONDecode    | 4075  | 1136 | 33        |              |
-| BenchmarkCLFDecode     | 1750  | 608  | 7         |              |
+| function               | ns/op | B/op | allocs/op | ceiling     |
+| ---------------------- | ----- | ---- | --------- | ----------- |
+| BenchmarkAggregatorAdd | 63.53 | 0    | 0         | 4 allocs/op |
+| BenchmarkKVDecode      | 1768  | 560  | 9         |             |
+| BenchmarkJSONDecode    | 4075  | 1136 | 33        |             |
+| BenchmarkCLFDecode     | 1750  | 608  | 7         |             |
 
 ### Flat memory
 
@@ -133,7 +179,8 @@ This proves report determinism. Generator determinism is covered by
 - common log format always returns LevelInfo
 - Memory does not grow with the number of lines. It grows with the number of
   distinct values in a tracked field, up to the cap below.
-- Maximum acceptable line size is 64 KiB; anything larger ends the run with exit 1.
+- A 10 MB single line errors with `bufio.Scanner: token too long`. Max allowed
+  line size is 10 MB
 
 ### Bounded tracking
 
@@ -146,8 +193,3 @@ This proves report determinism. Generator determinism is covered by
 - The cap exists because without it the kernel kills the process when memory
   runs out. On a 16 GB machine that is roughly 40 to 80 million distinct
   values. T
-
-### Hostile inputs
-
-- A 10 MB single line errors with `bufio.Scanner: token too long`. Max allowed
-  line size is 10 MB
