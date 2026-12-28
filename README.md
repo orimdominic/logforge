@@ -7,7 +7,7 @@ with flat memory. It's basically a **streaming log aggregator**.
 ## Usage
 
 <p>
-  <img src="./assets/demo.gif" width="800" alt="Project demo"/>
+  <img src="./assets/demo.gif" width="800" alt="logforge demo"/>
 </p>
 
 `logforge [flags] [file ...]`

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -156,6 +157,9 @@ With no file name, it reads from stdin. You can submit more than one file.`)
 	)
 
 	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		os.Exit(0)
+	}
 	if err != nil {
 		return fmt.Errorf("unable to parse flags\n%w", err)
 	}
