@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"time"
 )
 
@@ -33,6 +35,9 @@ func parseFlags(cfg *config, args []string) error {
 	fs.IntVar(&cfg.nSlowStep, "slow-every", 97, "One latency above 1000 ms every N lines")
 
 	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		os.Exit(0)
+	}
 	if err != nil {
 		return fmt.Errorf("unable to parse CLI arguments: %w", err)
 	}
