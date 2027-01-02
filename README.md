@@ -1,7 +1,11 @@
 # logforge
 
-LogForge is a lightweight, streaming log analyzer that turns massive JSON,
-key-value, and common log format files into actionable insights.
+logforge is a CLI tool for analysing logs. It turns massive JSON, key-value,
+and common log format files into reports for actionable insights.
+
+<p>
+  <img src="./assets/demo.gif" width="800" alt="logforge demo"/>
+</p>
 
 ## Use cases
 
@@ -43,10 +47,6 @@ Invoke-WebRequest -Uri $url -OutFile $output
 ```
 
 ## Usage
-
-<p>
-  <img src="./assets/demo.gif" width="800" alt="logforge demo"/>
-</p>
 
 `logforge [flags] [file ...]`
 
@@ -101,7 +101,9 @@ For help, run `logforge -h`
 | `-invalid-out`                         | write every invalid line, unchanged, to this sidecar file        | none                 |
 | `-o`                                   | write the report to this file instead of stdout                  | stdout               |
 
-**`DefaultBucketEdges`**: [1, 5, 10, 25, 50, 100, 250, 500, 1000, +Inf]
+**`DefaultBucketEdges`**: [1, 5, 10, 25, 50, 100, 250, 500, 1000, +Inf].
+
+Sample valid lines can be found in [testdata](./testdata/)
 
 ## Local Development
 
@@ -119,18 +121,49 @@ make run ARGS="..."
 
 ## Benchmarks
 
-Benchmarks ran on linux/amd64, Intel i7-11370H. Max RSS means the largest
-amount of memory the operating system recorded for one run, in kilobytes.
-Determinism means the same input bytes give the same output bytes on every run.
+Measured on a Linux amd64 Debian bookworm container with Go
+1.27.5, capped at 2 CPU and 2 GiB RAM. The host CPU is an 11th Gen Intel Core
+i7-11370H @ 3.30 GHz. `GOMAXPROCS` reported 8 inside the container; the 2 CPU
+limit comes from the container quota. Values are medians of 5 runs; ranges show
+the lowest and highest run.
+
+Max RSS means the largest amount of memory the operating system recorded for
+one run, in kilobytes. Determinism means the same input bytes give the same
+output bytes on every run.
+
+### Decode benchmarks
 
 Run with: `make bench`
 
-| function               | ns/op | B/op | allocs/op | ceiling     |
-| ---------------------- | ----- | ---- | --------- | ----------- |
-| BenchmarkAggregatorAdd | 63.53 | 0    | 0         | 4 allocs/op |
-| BenchmarkKVDecode      | 1768  | 560  | 9         |             |
-| BenchmarkJSONDecode    | 4075  | 1136 | 33        |             |
-| BenchmarkCLFDecode     | 1750  | 608  | 7         |             |
+| function               | ns/op | lines/sec | B/op | allocs/op | ceiling     |
+| ---------------------- | ----- | --------- | ---- | --------- | ----------- |
+| BenchmarkAggregatorAdd | 57.12 | n/a       | 0    | 0         | 4 allocs/op |
+| BenchmarkKVDecode      | 1994  | ~501,500  | 560  | 9         |             |
+| BenchmarkJSONDecode    | 4541  | ~220,200  | 1136 | 33        |             |
+| BenchmarkCLFDecode     | 1973  | ~506,800  | 608  | 7         |             |
+
+`lines/sec` is calculated as `1e9 / ns/op` and measures decoder work only, not
+file reading, filtering, or aggregation.
+
+### End-to-end CLI throughput
+
+Input: 500,000 lines per format, made by repeating each 1,000-line golden file
+500 times: `testdata/golden.kv.log`, `testdata/golden.json.log`, and
+`testdata/golden.clf.log`.
+
+Command: `logforge -decode <format> <file> >/dev/null`, timed with a nanosecond
+wall clock. Each run used a build from `./cmd/logforge`.
+
+| format | lines   | median elapsed | median lines/sec | range lines/sec   |
+| ------ | ------- | -------------- | ---------------- | ----------------- |
+| kv     | 500,000 | 1.2442 s       | ~401,900         | 314,700 - 425,000 |
+| json   | 500,000 | 2.9396 s       | ~170,100         | 165,400 - 197,200 |
+| clf    | 500,000 | 1.0684 s       | ~468,000         | 392,800 - 475,400 |
+
+This measures the whole CLI path: process start, file read, decode, filtering,
+and aggregation. The container shares CPU time with the host, so treat the range
+as a noise estimate, not a hard limit. The decode-only table and this table were
+recorded under the same 2 CPU / 2 GiB container limit.
 
 ### Flat memory
 
